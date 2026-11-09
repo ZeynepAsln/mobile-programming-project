@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "587158029311",
+    "project_id": "lab-app-6db3c",
+    "storage_bucket": "lab-app-6db3c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:587158029311:android:bb43bb75df7812fdb89dca",
+        "android_client_info": {
+          "package_name": "com.ytu.lab_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAqBjX63WX06w_ySlPb79T1HHE0asFgIhM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
