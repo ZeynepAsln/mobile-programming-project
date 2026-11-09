@@ -45,8 +45,9 @@ class AnaIskelet extends StatefulWidget {
 class _AnaIskeletState extends State<AnaIskelet> {
   int _seciliSekme = 0;
 
-  final List<Widget> _sayfalar = const [
-        Envanter(),
+    final List<Widget> _sayfalar = const [
+    AnaSayfa(),
+    Envanter(),
     BosSayfa(baslik: 'Deneyler'),
     BosSayfa(baslik: 'Araçlarım'),
   ];
