@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'package:lab_app/renkler.dart';
 import 'package:lab_app/ekranlar/ana_sayfa.dart';
+import 'package:lab_app/ekranlar/envanter.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,8 +46,7 @@ class _AnaIskeletState extends State<AnaIskelet> {
   int _seciliSekme = 0;
 
   final List<Widget> _sayfalar = const [
-    AnaSayfa(),
-    BosSayfa(baslik: 'Envanter'),
+        Envanter(),
     BosSayfa(baslik: 'Deneyler'),
     BosSayfa(baslik: 'Araçlarım'),
   ];
