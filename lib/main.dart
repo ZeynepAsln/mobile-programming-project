@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+import 'package:lab_app/renkler.dart';
+import 'package:lab_app/ekranlar/ana_sayfa.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -10,14 +12,6 @@ void main() async {
   runApp(const LabApp());
 }
 
-// Figma'daki renkler (yaklaşık, sonra tam kodlarla güncelleriz)
-class AppColors {
-  static const koyuYesil = Color(0xFF1E3A32);
-  static const turuncu = Color(0xFFE9794B);
-  static const arkaPlan = Color(0xFFF4F3EF);
-  static const naneYesili = Color(0xFFDDEFE6);
-  static const seftali = Color(0xFFFCE8DD);
-}
 
 class LabApp extends StatelessWidget {
   const LabApp({super.key});
@@ -51,7 +45,7 @@ class _AnaIskeletState extends State<AnaIskelet> {
   int _seciliSekme = 0;
 
   final List<Widget> _sayfalar = const [
-    BosSayfa(baslik: 'Ana Sayfa'),
+    AnaSayfa(),
     BosSayfa(baslik: 'Envanter'),
     BosSayfa(baslik: 'Deneyler'),
     BosSayfa(baslik: 'Araçlarım'),
