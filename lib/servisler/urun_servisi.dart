@@ -12,6 +12,21 @@ class UrunServisi {
         );
   }
 
+  // Yeni ürünü kaydeder; tehlikeli eşleşmeleri iki yönlü işler
+  Future<void> urunEkle(Urun urun) async {
+    final batch = FirebaseFirestore.instance.batch();
+    final yeniBelge = _koleksiyon.doc(); // yeni, boş bir belge (id'si otomatik)
+    batch.set(yeniBelge, urun.toMap());
+
+    // Seçilen her ürünün listesine de bu yeni ürünü ekle
+    for (final digerId in urun.tehlikeliEslesmeler) {
+      batch.update(_koleksiyon.doc(digerId), {
+        'tehlikeliEslesmeler': FieldValue.arrayUnion([yeniBelge.id]),
+      });
+    }
+    await batch.commit();
+  }
+
   // Boş veritabanına Figma'daki örnek ürünleri ekler (bir kez kullanılır)
   Future<void> ornekUrunleriEkle() async {
     final ornekler = [

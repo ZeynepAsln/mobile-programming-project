@@ -17,6 +17,7 @@ class Urun {
   final String tehlike;
   final bool onayGerekli; // yönetici aktarımı gerekli mi
   final String not;
+  final List<String> tehlikeliEslesmeler; // birlikte tehlikeli olduğu ürünlerin id'leri
 
   Urun({
     this.id = '',
@@ -34,6 +35,7 @@ class Urun {
     required this.tehlike,
     this.onayGerekli = false,
     this.not = '',
+    this.tehlikeliEslesmeler = const [],
   });
 
   // SKT'ye 30 gün veya daha az kaldıysa (ya da geçtiyse)
@@ -67,6 +69,7 @@ class Urun {
       tehlike: v['tehlike'] ?? '',
       onayGerekli: v['onayGerekli'] ?? false,
       not: v['not'] ?? '',
+      tehlikeliEslesmeler: List<String>.from(v['tehlikeliEslesmeler'] ?? []),
     );
   }
 
@@ -87,6 +90,7 @@ class Urun {
       'tehlike': tehlike,
       'onayGerekli': onayGerekli,
       'not': not,
+      'tehlikeliEslesmeler': tehlikeliEslesmeler,
     };
   }
 }

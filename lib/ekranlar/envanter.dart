@@ -3,6 +3,7 @@ import 'package:lab_app/renkler.dart';
 import 'package:lab_app/yardimcilar.dart';
 import 'package:lab_app/modeller/urun.dart';
 import 'package:lab_app/servisler/urun_servisi.dart';
+import 'package:lab_app/ekranlar/urun_ekle.dart';
 
 class Envanter extends StatefulWidget {
   const Envanter({super.key});
@@ -86,7 +87,7 @@ class _EnvanterState extends State<Envanter> {
     );
   }
 
-  Widget _baslik(int adet) {
+   Widget _baslik(int adet) {
     return Row(
       children: [
         const Expanded(
@@ -104,6 +105,16 @@ class _EnvanterState extends State<Envanter> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(color: AppColors.naneYesili, borderRadius: BorderRadius.circular(20)),
           child: Text('$adet ürün', style: const TextStyle(color: AppColors.koyuYesil)),
+        ),
+        const SizedBox(width: 8),
+        IconButton.filled(
+          style: IconButton.styleFrom(backgroundColor: AppColors.koyuYesil),
+          tooltip: 'Ürün ekle',
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const UrunEkle()),
+          ),
+          icon: const Icon(Icons.add),
         ),
       ],
     );
