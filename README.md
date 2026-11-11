@@ -20,5 +20,5 @@
 ## Repository Deliverables (PDFs)
 
 * **1. Design Justification:** [Design-Justification.pdf](./Design-Justification.pdf) 
-* **2. User Flow Diagram:** [User-Flow-Diagram.pdf](./[User-Flow-Diagram.pdf](https://github.com/user-attachments/files/34684992/User-Flow-Diagram.pdf))      // eklenmedi!!!!!
+* **2. User Flow Diagram:** [User-Flow-Diagram.pdf](./User-Flow-Diagram.pdf)      
 * **6. Architecture and Protocols:** [Architecture-and-Protocols.pdf](./Architecture-and-Protocols.pdf) 
