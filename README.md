@@ -1,7 +1,7 @@
 # Laby — Chemistry Laboratory Management & Safety Application
 
 **Course:** MTM4186 - Mobile Programming (Milestone Submission)  
-**Team:** Team 25
+**Team:** Team-25
 
 ## Contributors
 
