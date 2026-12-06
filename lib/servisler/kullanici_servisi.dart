@@ -1,0 +1,47 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+// Giriş, ilk kurulum ve çıkış işlemleri
+class KullaniciServisi {
+  final _koleksiyon = FirebaseFirestore.instance.collection('kullanicilar');
+  final _auth = FirebaseAuth.instance;
+
+  // Firebase e-posta istediği için numarayı gizli bir adrese çeviriyoruz: 10001 -> 10001@laby.app
+  String _eposta(String no) => '${no.trim()}@laby.app';
+
+  // Giriş yapmış kullanıcıyı canlı dinler (null = kimse giriş yapmamış)
+  Stream<User?> oturumDurumu() => _auth.authStateChanges();
+
+  // İlk kurulum, 1. adım: numara ve geçici kod doğru mu?
+  // Sorun yoksa null, varsa hata mesajı döner
+  Future<String?> geciciKoduDogrula(String no, String kod) async {
+    final belge = await _koleksiyon.doc(no.trim()).get();
+    if (!belge.exists) return 'Bu numarayla kayıtlı kullanıcı yok.';
+    final v = belge.data()!;
+    if (v['hesapAcildi'] == true) return 'Bu hesap zaten açılmış, şifrenle giriş yap.';
+    if (v['geciciKod'] != kod.trim()) return 'Geçici kod hatalı.';
+    return null;
+  }
+
+  // İlk kurulum, 2. adım: şifreyi oluşturur ve hesabı açar
+  Future<void> sifreOlustur(String no, String sifre) async {
+    final sonuc = await _auth.createUserWithEmailAndPassword(
+      email: _eposta(no),
+      password: sifre,
+    );
+    await _koleksiyon.doc(no.trim()).update({
+      'hesapAcildi': true,
+      'uid': sonuc.user!.uid,
+      'geciciKod': FieldValue.delete(), // geçici kod artık geçersiz
+    });
+  }
+
+  // Normal giriş: numara + şifre
+  Future<void> girisYap(String no, String sifre) async {
+    await _auth.signInWithEmailAndPassword(email: _eposta(no), password: sifre);
+  }
+
+  Future<void> cikisYap() async {
+    await _auth.signOut();
+  }
+}

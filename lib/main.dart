@@ -1,9 +1,13 @@
+
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'package:lab_app/renkler.dart';
 import 'package:lab_app/ekranlar/ana_sayfa.dart';
 import 'package:lab_app/ekranlar/envanter.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:lab_app/servisler/kullanici_servisi.dart';
+import 'package:lab_app/ekranlar/giris.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,7 +34,16 @@ class LabApp extends StatelessWidget {
         ),
         scaffoldBackgroundColor: AppColors.arkaPlan,
       ),
-      home: const AnaIskelet(),
+      // Giriş yapılmışsa uygulama, yapılmamışsa giriş ekranı
+      home: StreamBuilder<User?>(
+        stream: KullaniciServisi().oturumDurumu(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          }
+          return snapshot.data == null ? const GirisEkrani() : const AnaIskelet();
+        },
+      ),
     );
   }
 }
