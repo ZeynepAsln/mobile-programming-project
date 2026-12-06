@@ -8,6 +8,7 @@ import 'package:lab_app/ekranlar/envanter.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:lab_app/servisler/kullanici_servisi.dart';
 import 'package:lab_app/ekranlar/giris.dart';
+import 'package:lab_app/ekranlar/araclarim.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -62,7 +63,7 @@ class _AnaIskeletState extends State<AnaIskelet> {
     AnaSayfa(),
     Envanter(),
     BosSayfa(baslik: 'Deneyler'),
-    BosSayfa(baslik: 'Araçlarım'),
+        Araclarim(),
   ];
 
   @override

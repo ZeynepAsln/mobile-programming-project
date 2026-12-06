@@ -12,6 +12,16 @@ class KullaniciServisi {
   // Giriş yapmış kullanıcıyı canlı dinler (null = kimse giriş yapmamış)
   Stream<User?> oturumDurumu() => _auth.authStateChanges();
 
+  // Giriş yapmış kişinin Firestore kaydını getirir (ad, soyad, rol, no)
+  Future<Map<String, dynamic>?> mevcutKullanici() async {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) return null;
+    final sorgu = await _koleksiyon.where('uid', isEqualTo: uid).limit(1).get();
+    if (sorgu.docs.isEmpty) return null;
+    final belge = sorgu.docs.first;
+    return {'no': belge.id, ...belge.data()};
+  }
+
   // İlk kurulum, 1. adım: numara ve geçici kod doğru mu?
   // Sorun yoksa null, varsa hata mesajı döner
   Future<String?> geciciKoduDogrula(String no, String kod) async {
