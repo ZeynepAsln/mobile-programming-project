@@ -1,5 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+const tehlikeSiniflari = [
+  'Oksitleyici', 'Aşındırıcı', 'Yanıcı', 'Toksik', 'Çevreye zararlı', 'Tehlikesiz',
+];
+
 // Firestore'daki "urunler" koleksiyonundaki bir belgenin Dart karşılığı
 class Urun {
   final String id;
@@ -40,6 +44,9 @@ class Urun {
 
   // SKT'ye 30 gün veya daha az kaldıysa (ya da geçtiyse)
   bool get sktYaklasiyor => skt.difference(DateTime.now()).inDays <= 30;
+
+  // SKT günü geçtiyse (son gün hâlâ kullanılabilir)
+  bool get sktGecti => DateTime.now().isAfter(DateTime(skt.year, skt.month, skt.day + 1));
 
   // Stok kritik seviyeye indiyse
   bool get stokKritik => miktar <= kritikSeviye;

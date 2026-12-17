@@ -20,6 +20,7 @@ class _IlkKurulumState extends State<IlkKurulum> {
   final _sifreTekrar = TextEditingController();
   bool _kodDogrulandi = false;
   bool _sifreGizli = true;
+  bool _tekrarGizli = true;
   bool _yukleniyor = false;
   String? _hata;
 
@@ -89,7 +90,7 @@ class _IlkKurulumState extends State<IlkKurulum> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.naneYesili,
+      backgroundColor: AppColors.girisZemin,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(24),
@@ -97,19 +98,9 @@ class _IlkKurulumState extends State<IlkKurulum> {
             Align(alignment: Alignment.centerLeft, child: BackButton(color: AppColors.koyuYesil)),
             labyBaslik(sagYazi: _kodDogrulandi ? 'İlk kurulum · Son adım' : 'İlk kurulum'),
             const SizedBox(height: 32),
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFFAF2),
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: _kodDogrulandi ? _sifreAsamasi() : _kodAsamasi(),
-            ),
-            if (_kodDogrulandi) ...[
-              const SizedBox(height: 12),
-              _ozelBilgiKarti(),
-            ],
-            const SizedBox(height: 24),
+            girisKarti(child: _kodDogrulandi ? _sifreAsamasi() : _kodAsamasi()),
+            if (_kodDogrulandi) _ozelBilgiKarti(),
+            const SizedBox(height: 32),
             const Center(
               child: Text('Kaydettikten sonra ana sayfan açılır.',
                   style: TextStyle(fontSize: 12, color: AppColors.griYazi)),
@@ -158,14 +149,17 @@ class _IlkKurulumState extends State<IlkKurulum> {
       children: [
         Row(
           children: [
-            const Icon(Icons.check_circle_outline, size: 16, color: Colors.green),
+            const Icon(Icons.check_circle_outline, size: 16, color: AppColors.vurguYesil),
             const SizedBox(width: 4),
-            const Text('Geçici kod doğrulandı', style: TextStyle(fontSize: 12, color: Colors.green)),
-            const Spacer(),
+            const Expanded(
+              child: Text('Geçici kod doğrulandı',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.vurguYesil)),
+            ),
+            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(color: AppColors.arkaPlan, borderRadius: BorderRadius.circular(12)),
-              child: Text('Kullanıcı no: ${_no.text.trim()}', style: const TextStyle(fontSize: 12)),
+              decoration: BoxDecoration(color: AppColors.koyuKrem, borderRadius: BorderRadius.circular(16)),
+              child: Text('Kullanıcı no: ${_no.text.trim()}', style: const TextStyle(fontSize: 12, color: AppColors.griYazi)),
             ),
           ],
         ),
@@ -182,10 +176,7 @@ class _IlkKurulumState extends State<IlkKurulum> {
           controller: _sifre,
           obscureText: _sifreGizli,
           decoration: kutuStili('Yeni şifreni gir', Icons.lock_outline).copyWith(
-            suffixIcon: IconButton(
-              onPressed: () => setState(() => _sifreGizli = !_sifreGizli),
-              icon: Icon(_sifreGizli ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-            ),
+            suffixIcon: gozButonu(_sifreGizli, () => setState(() => _sifreGizli = !_sifreGizli)),
           ),
         ),
         const SizedBox(height: 16),
@@ -193,16 +184,18 @@ class _IlkKurulumState extends State<IlkKurulum> {
         const SizedBox(height: 6),
         TextField(
           controller: _sifreTekrar,
-          obscureText: _sifreGizli,
-          decoration: kutuStili('Şifreni doğrula', Icons.shield_outlined),
+          obscureText: _tekrarGizli,
+          decoration: kutuStili('Şifreni doğrula', Icons.verified_user_outlined).copyWith(
+            suffixIcon: gozButonu(_tekrarGizli, () => setState(() => _tekrarGizli = !_tekrarGizli)),
+          ),
         ),
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: AppColors.arkaPlan, borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: AppColors.koyuKrem, borderRadius: BorderRadius.circular(14)),
           child: const Row(
             children: [
-              Icon(Icons.lightbulb_outline, size: 18, color: AppColors.griYazi),
+              Icon(Icons.lightbulb_outline, size: 18, color: AppColors.vurguYesil),
               SizedBox(width: 8),
               Expanded(
                 child: Text('Kolay tahmin edilmeyen ve yalnızca senin bildiğin bir şifre seç. En az 6 karakter.',
@@ -213,34 +206,40 @@ class _IlkKurulumState extends State<IlkKurulum> {
         ),
         _hataYazisi(),
         const SizedBox(height: 20),
-        _anaButon('Şifreyi kaydet ve devam et  →', _sifreyiKaydet),
+        _anaButon('Şifreyi kaydet ve devam et', _sifreyiKaydet, okGoster: true),
       ],
     );
   }
 
-  // Figma'daki turuncu "Şifren sana özeldir" kartı
+  // Figma'daki turuncu "Şifren sana özeldir" kartı: ana kartın altına hafifçe biner, ters yöne eğiktir
   Widget _ozelBilgiKarti() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppColors.turuncu, borderRadius: BorderRadius.circular(20)),
-      child: const Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.shield_outlined, color: Colors.white),
-          SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Şifren sana özeldir',
-                    style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white)),
-                SizedBox(height: 4),
-                Text('Yöneticin şifreni göremez; gerektiğinde yalnızca yeni bir geçici kod oluşturabilir.',
-                    style: TextStyle(fontSize: 12, color: Colors.white)),
-              ],
-            ),
+    return Transform.translate(
+      offset: const Offset(0, -6),
+      child: Transform.rotate(
+        angle: 0.014,
+        child: Container(
+          margin: const EdgeInsets.only(left: 36),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: AppColors.turuncu, borderRadius: BorderRadius.circular(20)),
+          child: const Row(
+            children: [
+              Icon(Icons.shield_outlined, size: 20, color: AppColors.koyuYesil),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Şifren sana özeldir',
+                        style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.koyuYesil)),
+                    SizedBox(height: 4),
+                    Text('Yöneticin şifreni göremez; gerektiğinde yalnızca yeni bir geçici kod oluşturabilir.',
+                        style: TextStyle(fontSize: 12, color: AppColors.koyuYesil)),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -249,11 +248,11 @@ class _IlkKurulumState extends State<IlkKurulum> {
     if (_hata == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 12),
-      child: Text(_hata!, style: const TextStyle(color: Colors.red)),
+      child: Text(_hata!, style: const TextStyle(color: AppColors.uyari)),
     );
   }
 
-  Widget _anaButon(String yazi, VoidCallback islem) {
+  Widget _anaButon(String yazi, VoidCallback islem, {bool okGoster = false}) {
     return SizedBox(
       width: double.infinity,
       child: FilledButton(
@@ -261,7 +260,8 @@ class _IlkKurulumState extends State<IlkKurulum> {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.koyuYesil,
           padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
         ),
         child: _yukleniyor
             ? const SizedBox(
@@ -269,7 +269,16 @@ class _IlkKurulumState extends State<IlkKurulum> {
                 height: 20,
                 child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
               )
-            : Text(yazi),
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(child: Text(yazi)),
+                  if (okGoster) ...[
+                    const SizedBox(width: 10),
+                    const Icon(Icons.arrow_forward, size: 18),
+                  ],
+                ],
+              ),
       ),
     );
   }
