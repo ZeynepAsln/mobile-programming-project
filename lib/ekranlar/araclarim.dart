@@ -1,84 +1,87 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lab_app/renkler.dart';
-import 'package:lab_app/yardimcilar.dart';
+import 'package:lab_app/parcalar/alt_menu.dart';
 import 'package:lab_app/servisler/kullanici_servisi.dart';
-import 'package:lab_app/ekranlar/hazirlaniyor.dart';
+import 'package:lab_app/servisler/lab_verisi.dart';
+import 'package:lab_app/ekranlar/kullanicilar.dart';
+import 'package:lab_app/ekranlar/loglar.dart';
+import 'package:lab_app/ekranlar/notlarim.dart';
+import 'package:lab_app/ekranlar/qr_uret.dart';
+import 'package:lab_app/ekranlar/takvim.dart';
 import 'package:lab_app/ekranlar/urun_ekle.dart';
 
-class Araclarim extends StatefulWidget {
+class Araclarim extends StatelessWidget {
   const Araclarim({super.key});
 
   @override
-  State<Araclarim> createState() => _AraclarimState();
-}
-
-class _AraclarimState extends State<Araclarim> {
-  final _servis = KullaniciServisi();
-  late final Future<Map<String, dynamic>?> _kullanici = _servis.mevcutKullanici();
-
-  @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, dynamic>?>(
-      future: _kullanici,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final Map<String, dynamic>? k = snapshot.data ?? (kDebugMode ? ornekKullanici : null);
-        final yonetici = k?['rol'] == 'Yönetici';
+    return ListenableBuilder(
+      listenable: lab,
+      builder: (context, _) {
+        if (lab.kisiYukleniyor) return const Center(child: CircularProgressIndicator());
+        final yonetici = lab.yonetici;
 
+        // Ürün, kullanıcı, QR ve log araçları yalnızca yöneticide görünür
         final kartlar = [
-          _aracKarti(
-            ikon: Icons.inventory_2_outlined,
-            baslik: 'Ürün Ekle',
-            aciklama: 'QR veya NFC okut, şişe bilgilerini kaydet.',
-            renk: AppColors.seftali,
-            ikonZemini: AppColors.turuncu,
-            daireRengi: AppColors.koyuSeftali,
-            sayfa: const UrunEkle(),
-          ),
           if (yonetici)
             _aracKarti(
+              context,
+              ikon: Icons.inventory_2_outlined,
+              baslik: 'Ürün Ekle',
+              aciklama: 'QR veya NFC okut, şişe bilgilerini kaydet.',
+              renk: AppColors.seftali,
+              ikonZemini: AppColors.turuncu,
+              daireRengi: AppColors.koyuSeftali,
+              sayfa: const UrunEkle(),
+            ),
+          if (yonetici)
+            _aracKarti(
+              context,
               ikon: Icons.person_add_alt,
               baslik: 'Kullanıcı Ekle',
               aciklama: 'Öğretmen hesabı, yetki ve şifre işlemleri.',
               renk: AppColors.naneYesili,
               ikonZemini: const Color(0xFFBFE3D9),
               daireRengi: const Color(0xFFCDEADF),
-              sayfa: const Hazirlaniyor(baslik: 'Kullanıcılar', ikon: Icons.people_outline),
+              sayfa: const Kullanicilar(),
             ),
           _aracKarti(
+            context,
             ikon: Icons.edit_note,
             baslik: 'Notlarım',
             aciklama: 'Kişisel notların ve yapılacaklarını düzenle.',
             kareliKagit: true,
-            sayfa: const Hazirlaniyor(baslik: 'Notlarım', ikon: Icons.edit_note),
+            sayfa: const Notlarim(),
           ),
+          if (yonetici)
+            _aracKarti(
+              context,
+              ikon: Icons.qr_code_2,
+              baslik: 'QR Üret',
+              aciklama: "Boş şişe QR'larını toplu üret ve PDF al.",
+              sayfa: const QrUret(),
+            ),
+          if (yonetici)
+            _aracKarti(
+              context,
+              ikon: Icons.receipt_long_outlined,
+              baslik: 'Loglar',
+              aciklama: 'İşlem geçmişini kullanıcı ve tarihe göre incele.',
+              sayfa: const Loglar(),
+            ),
           _aracKarti(
-            ikon: Icons.qr_code_2,
-            baslik: 'QR Üret',
-            aciklama: "Boş şişe QR'larını toplu üret ve PDF al.",
-            sayfa: const Hazirlaniyor(baslik: 'QR Üret', ikon: Icons.qr_code_2),
-          ),
-          _aracKarti(
-            ikon: Icons.receipt_long_outlined,
-            baslik: 'Loglar',
-            aciklama: 'İşlem geçmişini kullanıcı ve tarihe göre incele.',
-            sayfa: const Hazirlaniyor(baslik: 'Loglar', ikon: Icons.receipt_long_outlined),
-          ),
-          _aracKarti(
+            context,
             ikon: Icons.calendar_month_outlined,
             baslik: 'Takvim',
             aciklama: 'Deneylerini ve planlarını gün gün gör.',
-            sayfa: const Hazirlaniyor(baslik: 'Takvim', ikon: Icons.calendar_month_outlined),
+            sayfa: const Takvim(),
           ),
         ];
 
         return ListView(
           padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
           children: [
-            _baslik('${k?['rol'] ?? ''}', yonetici),
+            _baslik(lab.rol, yonetici),
             const SizedBox(height: 16),
             // İki sütun; aynı satırdaki kartlar eşit boyda
             for (var i = 0; i < kartlar.length; i += 2)
@@ -95,7 +98,7 @@ class _AraclarimState extends State<Araclarim> {
                   ),
                 ),
               ),
-            _profilKarti(k),
+            _profilKarti(context, lab.kisi),
           ],
         );
       },
@@ -123,12 +126,16 @@ class _AraclarimState extends State<Araclarim> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(yonetici ? Icons.verified_user_outlined : Icons.person_outline,
-                    size: 16, color: AppColors.vurguYesil),
+                Icon(
+                  yonetici ? Icons.verified_user_outlined : Icons.person_outline,
+                  size: 16,
+                  color: AppColors.vurguYesil,
+                ),
                 const SizedBox(width: 6),
-                Text(rol,
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.vurguYesil)),
+                Text(
+                  rol,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.vurguYesil),
+                ),
               ],
             ),
           ),
@@ -137,7 +144,8 @@ class _AraclarimState extends State<Araclarim> {
   }
 
   // Bir araç kartı: simge, ok, başlık, açıklama ve köşede süs dairesi
-  Widget _aracKarti({
+  Widget _aracKarti(
+    BuildContext context, {
     required IconData ikon,
     required String baslik,
     required String aciklama,
@@ -152,9 +160,9 @@ class _AraclarimState extends State<Araclarim> {
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => sayfa)),
+        onTap: () => sayfaAc(context, sayfa),
         child: CustomPaint(
-          painter: kareliKagit ? _KareliKagit() : null,
+          painter: kareliKagit ? KareliKagit() : null,
           child: Stack(
             children: [
               Positioned(
@@ -185,9 +193,10 @@ class _AraclarimState extends State<Araclarim> {
                       ],
                     ),
                     const SizedBox(height: 28),
-                    Text(baslik,
-                        style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w500, color: AppColors.koyuYesil)),
+                    Text(
+                      baslik,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: AppColors.koyuYesil),
+                    ),
                     const SizedBox(height: 4),
                     Text(aciklama, style: const TextStyle(fontSize: 12, color: AppColors.griYazi)),
                   ],
@@ -201,7 +210,7 @@ class _AraclarimState extends State<Araclarim> {
   }
 
   // Ad, rol, numara ve çıkış butonu (Figma'da yok; çıkış için buraya eklendi)
-  Widget _profilKarti(Map<String, dynamic>? k) {
+  Widget _profilKarti(BuildContext context, Map<String, dynamic>? k) {
     final ad = '${k?['ad'] ?? ''}';
     return Material(
       color: Colors.white,
@@ -212,14 +221,18 @@ class _AraclarimState extends State<Araclarim> {
           backgroundColor: AppColors.turuncu,
           child: Text(ad.isNotEmpty ? ad[0] : '?', style: const TextStyle(color: AppColors.koyuYesil)),
         ),
-        title: Text(k == null ? 'Kullanıcı bilgisi bulunamadı' : '$ad ${k['soyad'] ?? ''}',
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.koyuYesil)),
+        title: Text(
+          k == null ? 'Kullanıcı bilgisi bulunamadı' : '$ad ${k['soyad'] ?? ''}',
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.koyuYesil),
+        ),
         subtitle: k == null
             ? null
-            : Text('${k['rol'] ?? ''} · No: ${k['no']}',
-                style: const TextStyle(fontSize: 12, color: AppColors.griYazi)),
+            : Text(
+                '${k['rol'] ?? ''} · No: ${k['no']}',
+                style: const TextStyle(fontSize: 12, color: AppColors.griYazi),
+              ),
         trailing: TextButton.icon(
-          onPressed: _cikisYap,
+          onPressed: () => _cikisYap(context),
           style: TextButton.styleFrom(foregroundColor: AppColors.uyari),
           icon: const Icon(Icons.logout, size: 18),
           label: const Text('Çıkış'),
@@ -228,29 +241,9 @@ class _AraclarimState extends State<Araclarim> {
     );
   }
 
-  Future<void> _cikisYap() async {
-    await _servis.cikisYap();
+  Future<void> _cikisYap(BuildContext context) async {
+    await KullaniciServisi().cikisYap();
     // Giriş yapmadan (geçici kısayolla) açıldıysa giriş ekranına geri dön
-    if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+    if (context.mounted) Navigator.of(context).popUntil((route) => route.isFirst);
   }
-}
-
-// Notlarım kartının kareli defter zemini
-class _KareliKagit extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final kalem = Paint()
-      ..color = AppColors.girdiZemin
-      ..strokeWidth = 1;
-    const aralik = 18.0;
-    for (var x = aralik; x < size.width; x += aralik) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), kalem);
-    }
-    for (var y = aralik; y < size.height; y += aralik) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), kalem);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_KareliKagit oldDelegate) => false;
 }

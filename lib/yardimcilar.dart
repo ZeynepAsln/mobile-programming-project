@@ -24,3 +24,21 @@ String aramaMetni(String yazi) {
   }
   return sonuc;
 }
+
+// DateTime(..., 9, 5) -> "09:05"
+String saatYaz(DateTime t) =>
+    '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+bool ayniGun(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+
+// "Bugün", "Dün" veya "18 Kasım"
+String gunYaz(DateTime t) {
+  final bugun = DateTime.now();
+  if (ayniGun(t, bugun)) return 'Bugün';
+  if (ayniGun(t, DateTime(bugun.year, bugun.month, bugun.day - 1))) return 'Dün';
+  return tarihYaz(t, yil: t.year != bugun.year);
+}
+
+// "Selin Can" -> "SC"
+String basHarfler(String ad) =>
+    ad.trim().split(RegExp(r'\s+')).where((k) => k.isNotEmpty).take(2).map((k) => k[0]).join();

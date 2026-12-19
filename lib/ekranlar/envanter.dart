@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:lab_app/renkler.dart';
 import 'package:lab_app/yardimcilar.dart';
 import 'package:lab_app/modeller/urun.dart';
+import 'package:lab_app/parcalar/ortak.dart';
+import 'package:lab_app/servisler/lab_verisi.dart';
 import 'package:lab_app/servisler/urun_servisi.dart';
 
 class Envanter extends StatefulWidget {
@@ -12,9 +14,6 @@ class Envanter extends StatefulWidget {
 }
 
 class _EnvanterState extends State<Envanter> {
-  final _servis = UrunServisi();
-  late final Stream<List<Urun>> _akis = _servis.urunleriDinle();
-
   String _arama = '';
   String? _acikUrunId; // ayrıntısı açık olan ürün
   Urun? _sonDokunulan; // listenin altındaki "... ayrıntıları açıldı" yazısı için
@@ -52,17 +51,17 @@ class _EnvanterState extends State<Envanter> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<Urun>>(
-      stream: _akis,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return Center(child: Text('Bir hata oluştu: ${snapshot.error}'));
+    return ListenableBuilder(
+      listenable: lab,
+      builder: (context, _) {
+        if (lab.urunHatasi != null) {
+          return Center(child: Text('Bir hata oluştu: ${lab.urunHatasi}'));
         }
-        if (!snapshot.hasData) {
+        if (!lab.urunlerHazir) {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final tumu = snapshot.data!;
+        final tumu = lab.urunler;
         if (tumu.isEmpty) return _bosDurum();
 
         final filtreli = tumu.where(_uyuyor).toList();
@@ -426,8 +425,35 @@ class _EnvanterState extends State<Envanter> {
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: _bilgi(('Ek not', u.not, null)),
             ),
+          if (u.depoda && !u.sktGecti) _aktarimButonu(u),
         ],
       ),
+    );
+  }
+
+  // Depodaki ürün: öğretmen aktarım ister, yönetici aktif dolaba taşır
+  Widget _aktarimButonu(Urun u) {
+    final istendi = lab.aktarimIstenen.contains(u.id);
+    final VoidCallback? dokun;
+    final String yazi;
+    if (lab.yonetici) {
+      yazi = 'Aktif dolaba taşı';
+      dokun = () async {
+        final evet = await onayIste(
+          context,
+          baslik: 'Aktif dolaba taşınsın mı?',
+          metin: '${u.ad} artık deneylerde kullanılabilir.',
+          evet: 'Taşı',
+        );
+        if (evet) lab.aktifDolabaAl(u);
+      };
+    } else {
+      yazi = istendi ? 'Aktarım istendi, yönetici bekleniyor' : 'Aktarım iste';
+      dokun = istendi ? null : () => lab.aktarimIste(u);
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: AnaButon(yazi, ikon: Icons.swap_horiz, dokun: dokun),
     );
   }
 
@@ -472,7 +498,7 @@ class _EnvanterState extends State<Envanter> {
   Future<void> _ornekleriYukle() async {
     setState(() => _yukleniyor = true);
     try {
-      await _servis.ornekUrunleriEkle();
+      await UrunServisi().ornekUrunleriEkle();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Yüklenemedi: $e')));
