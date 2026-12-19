@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lab_app/renkler.dart';
 import 'package:lab_app/modeller/urun.dart';
+import 'package:lab_app/servisler/lab_verisi.dart';
 import 'package:lab_app/servisler/urun_servisi.dart';
 import 'package:lab_app/ekranlar/etiket_okut.dart';
 
@@ -518,6 +519,7 @@ class _UrunEkleState extends State<UrunEkle> {
 
     try {
       await _servis.urunEkle(yeni);
+      lab.logEkle('Ürün', '${yeni.ad} envantere eklendi.');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${yeni.ad} envantere eklendi')));
       Navigator.pop(context); // Envanter'e geri dön

@@ -1,101 +1,68 @@
-import 'dart:async';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lab_app/renkler.dart';
 import 'package:lab_app/yardimcilar.dart';
+import 'package:lab_app/modeller/deney.dart';
 import 'package:lab_app/modeller/urun.dart';
-import 'package:lab_app/servisler/kullanici_servisi.dart';
-import 'package:lab_app/servisler/urun_servisi.dart';
-import 'package:lab_app/ekranlar/hazirlaniyor.dart';
+import 'package:lab_app/parcalar/alt_menu.dart';
+import 'package:lab_app/parcalar/ortak.dart';
+import 'package:lab_app/parcalar/yapilacaklar.dart';
+import 'package:lab_app/servisler/lab_verisi.dart';
+import 'package:lab_app/ekranlar/deney_ayrinti.dart';
+import 'package:lab_app/ekranlar/deney_bilgileri.dart';
+import 'package:lab_app/ekranlar/deney_ekle.dart';
+import 'package:lab_app/ekranlar/takvim.dart';
+import 'package:lab_app/ekranlar/yonetici_onayi.dart';
 
-class AnaSayfa extends StatefulWidget {
-  // Alt menüdeki bir sekmeyi açar (1: Envanter, 2: Deneyler, 3: Araçlarım)
-  final void Function(int index) sekmeyeGit;
-  const AnaSayfa({super.key, required this.sekmeyeGit});
+class AnaSayfa extends StatelessWidget {
+  const AnaSayfa({super.key});
 
-  @override
-  State<AnaSayfa> createState() => _AnaSayfaState();
-}
+  // SKT'si yaklaşan/geçen ve stoğu kritik ürünler
+  List<Urun> get _uyarilar => lab.urunler.where((u) => u.sktYaklasiyor || u.stokKritik).toList()
+    ..sort((a, b) => a.skt.compareTo(b.skt));
 
-class _AnaSayfaState extends State<AnaSayfa> {
-  String _ad = kDebugMode ? ornekKullanici['ad']! : '';
+  // Yöneticinin karar vereceği aktarım istekleri
+  List<Urun> get _aktarimlar =>
+      lab.yonetici ? lab.urunler.where((u) => lab.aktarimIstenen.contains(u.id)).toList() : [];
 
-  // Sahte veriler (deneyler ve yapılacaklar sonra Firebase'den gelecek)
-  final List<Yapilacak> _yapilacaklar = [
-    Yapilacak('Titrasyon notlarını tamamla'),
-    Yapilacak('pH metreyi kontrol et', tamam: true),
-  ];
-
-  // Bildirimler: SKT'si yaklaşan/geçen ve stoğu kritik ürünler
-  List<Urun> _uyarilar = [];
-  StreamSubscription<List<Urun>>? _dinleyici;
-
-  bool _takvimAcik = false;
-  late DateTime _gosterilenAy; // açık takvimde görünen ay
-
-  @override
-  void initState() {
-    super.initState();
-    final bugun = DateTime.now();
-    _gosterilenAy = DateTime(bugun.year, bugun.month);
-    _adiGetir();
-    _dinleyici = UrunServisi().urunleriDinle().listen(
-          (urunler) => setState(() {
-            _uyarilar = urunler.where((u) => u.sktYaklasiyor || u.stokKritik).toList()
-              ..sort((a, b) => a.skt.compareTo(b.skt));
-          }),
-          onError: (_) {}, // okunamazsa bildirim gösterilmez
-        );
-  }
-
-  @override
-  void dispose() {
-    _dinleyici?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _adiGetir() async {
-    try {
-      final k = await KullaniciServisi().mevcutKullanici();
-      if (k != null && mounted) setState(() => _ad = '${k['ad'] ?? ''}');
-    } catch (_) {
-      // Ad okunamazsa selamlama adsız kalır
-    }
-  }
+  List<Deney> get _kararBekleyenler => lab.bekleyenler.where(lab.kararVerebilir).toList();
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
-      children: [
-        _ustBaslik(),
-        const SizedBox(height: 16),
-        _takvimKarti(),
-        const SizedBox(height: 22),
-        _aktifDeneyKarti(),
-        const SizedBox(height: 14),
-        _yapilacaklarKarti(),
-        const SizedBox(height: 20),
-        _sonDeneyler(),
-      ],
+    return ListenableBuilder(
+      listenable: lab,
+      builder: (context, _) => ListView(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
+        children: [
+          _ustBaslik(context),
+          const SizedBox(height: 16),
+          _haftaKarti(context),
+          const SizedBox(height: 22),
+          for (final d in lab.bekleyenler) ...[_bekleyenKarti(context, d), const SizedBox(height: 20)],
+          for (final d in lab.aktifler) ...[_aktifDeneyKarti(context, d), const SizedBox(height: 14)],
+          if (lab.bekleyenler.isEmpty && lab.aktifler.isEmpty) ...[
+            _deneyYokKarti(context),
+            const SizedBox(height: 14),
+          ],
+          _yapilacaklarKarti(context),
+          const SizedBox(height: 20),
+          _sonDeneyler(context),
+        ],
+      ),
     );
   }
 
-  void _hazirlaniyorAc(String baslik, IconData ikon) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => Hazirlaniyor(baslik: baslik, ikon: ikon)));
-  }
-
   // "Merhaba, Elif" + tarih + bildirim + profil
-  Widget _ustBaslik() {
+  Widget _ustBaslik(BuildContext context) {
     final bugun = DateTime.now();
+    final ad = lab.ad;
+    final bildirimVar = _uyarilar.isNotEmpty || _aktarimlar.isNotEmpty || _kararBekleyenler.isNotEmpty;
     return Row(
       children: [
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(_ad.isEmpty ? 'Merhaba' : 'Merhaba, $_ad',
+              Text(ad.isEmpty ? 'Merhaba' : 'Merhaba, $ad',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 26, color: AppColors.koyuYesil)),
@@ -107,7 +74,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
         ),
         const SizedBox(width: 8),
         IconButton(
-          onPressed: _bildirimleriAc,
+          onPressed: () => _bildirimleriAc(context),
           tooltip: 'Bildirimler',
           style: IconButton.styleFrom(
             backgroundColor: Colors.white,
@@ -115,7 +82,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),
           icon: Badge(
-            isLabelVisible: _uyarilar.isNotEmpty,
+            isLabelVisible: bildirimVar,
             backgroundColor: AppColors.turuncu,
             smallSize: 8,
             child: const Icon(Icons.notifications_none, size: 22, color: AppColors.koyuYesil),
@@ -124,141 +91,82 @@ class _AnaSayfaState extends State<AnaSayfa> {
         const SizedBox(width: 8),
         // Profil: hesap bilgisi ve çıkış Araçlarım'da
         IconButton(
-          onPressed: () => widget.sekmeyeGit(3),
+          onPressed: () => sekmeyeGit(context, 3),
           tooltip: 'Profil',
           style: IconButton.styleFrom(backgroundColor: AppColors.turuncu, fixedSize: const Size(44, 44)),
-          icon: _ad.isEmpty
+          icon: ad.isEmpty
               ? const Icon(Icons.person_outline, size: 22, color: AppColors.koyuYesil)
-              : Text(_ad[0],
-                  style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.koyuYesil)),
+              : Text(ad[0],
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.koyuYesil)),
         ),
       ],
     );
   }
 
-  // ---- Takvim: kapalıyken bu hafta, açıkken bütün ay ----
+  // ---- Bu hafta; güne veya "Takvimi aç"a dokununca Takvim açılır ----
 
-  Widget _takvimKarti() {
+  Widget _haftaKarti(BuildContext context) {
     final bugun = DateTime.now();
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 4, 10, 12),
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
       child: Column(
         children: [
           Row(
             children: [
-              if (_takvimAcik) _ayOku(Icons.chevron_left, 'Önceki ay', -1) else const SizedBox(width: 4),
-              Text(
-                _takvimAcik
-                    ? '${aylar[_gosterilenAy.month - 1]} ${_gosterilenAy.year}'
-                    : aylar[bugun.month - 1],
-                style: const TextStyle(fontWeight: FontWeight.w500, color: AppColors.koyuYesil),
-              ),
-              if (_takvimAcik) _ayOku(Icons.chevron_right, 'Sonraki ay', 1),
+              const SizedBox(width: 4),
+              Text(aylar[bugun.month - 1],
+                  style: const TextStyle(fontWeight: FontWeight.w500, color: AppColors.koyuYesil)),
               const Spacer(),
-              _baglanti(_takvimAcik ? 'Kapat' : 'Takvimi aç', () {
-                setState(() {
-                  _takvimAcik = !_takvimAcik;
-                  _gosterilenAy = DateTime(bugun.year, bugun.month); // hep bu aydan başla
-                });
-              }),
+              _baglanti('Takvimi aç', () => sayfaAc(context, const Takvim())),
             ],
           ),
-          if (_takvimAcik) _ayGorunumu(bugun) else _haftaGorunumu(bugun),
-        ],
-      ),
-    );
-  }
-
-  Widget _ayOku(IconData ikon, String aciklama, int fark) {
-    return IconButton(
-      onPressed: () => setState(() {
-        _gosterilenAy = DateTime(_gosterilenAy.year, _gosterilenAy.month + fark);
-      }),
-      tooltip: aciklama,
-      visualDensity: VisualDensity.compact,
-      icon: Icon(ikon, size: 20, color: AppColors.vurguYesil),
-    );
-  }
-
-  Widget _haftaGorunumu(DateTime bugun) {
-    return Row(
-      children: [
-        for (var i = 0; i < 7; i++)
-          Expanded(
-            child: _gunKutusu(
-              DateTime(bugun.year, bugun.month, bugun.day - bugun.weekday + 1 + i),
-              bugun,
-              gunAdi: kisaGunler[i],
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _ayGorunumu(DateTime bugun) {
-    final bosluk = _gosterilenAy.weekday - 1; // ayın ilk gününden önceki boş kutular
-    final gunSayisi = DateTime(_gosterilenAy.year, _gosterilenAy.month + 1, 0).day;
-    return Column(
-      children: [
-        Row(
-          children: [
-            for (final g in kisaGunler)
-              Expanded(
-                child: Text(g,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 11, color: AppColors.griYazi)),
-              ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        for (var satir = 0; satir * 7 < bosluk + gunSayisi; satir++)
           Row(
             children: [
-              for (var sutun = 0; sutun < 7; sutun++)
+              for (var i = 0; i < 7; i++)
                 Expanded(
-                  child: Builder(builder: (_) {
-                    final gun = satir * 7 + sutun - bosluk + 1;
-                    if (gun < 1 || gun > gunSayisi) return const SizedBox(height: 36);
-                    return _gunKutusu(DateTime(_gosterilenAy.year, _gosterilenAy.month, gun), bugun);
-                  }),
+                  child: _gunKutusu(context, DateTime(bugun.year, bugun.month, bugun.day - bugun.weekday + 1 + i)),
                 ),
             ],
           ),
-      ],
-    );
-  }
-
-  // Tek gün; bugün turuncu
-  Widget _gunKutusu(DateTime gun, DateTime bugun, {String? gunAdi}) {
-    final secili = gun.year == bugun.year && gun.month == bugun.month && gun.day == bugun.day;
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
-      padding: EdgeInsets.symmetric(vertical: gunAdi == null ? 7 : 8),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: secili ? AppColors.turuncu : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: [
-          if (gunAdi != null) ...[
-            Text(gunAdi,
-                style: TextStyle(fontSize: 12, color: secili ? AppColors.koyuYesil : AppColors.griYazi)),
-            const SizedBox(height: 4),
-          ],
-          Text('${gun.day}',
-              style: const TextStyle(
-                  fontSize: 14, height: 1.4, fontWeight: FontWeight.w500, color: AppColors.koyuYesil)),
         ],
       ),
     );
   }
 
-  // ---- Devam eden deney ----
+  // Tek gün; bugün turuncu, altındaki nokta o gün deney veya plan olduğunu gösterir
+  Widget _gunKutusu(BuildContext context, DateTime gun) {
+    final bugun = ayniGun(gun, DateTime.now());
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Material(
+        color: bugun ? AppColors.turuncu : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => sayfaAc(context, Takvim(gun: gun)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Column(
+              children: [
+                Text(kisaGunler[gun.weekday - 1],
+                    style: TextStyle(fontSize: 12, color: bugun ? AppColors.koyuYesil : AppColors.griYazi)),
+                const SizedBox(height: 4),
+                Text('${gun.day}',
+                    style: const TextStyle(
+                        fontSize: 14, height: 1.4, fontWeight: FontWeight.w500, color: AppColors.koyuYesil)),
+                GunNoktasi(gorunur: gunDolu(gun), koyu: bugun),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-  Widget _aktifDeneyKarti() {
+  // ---- Devam eden ve onay bekleyen deneyler ----
+
+  Widget _aktifDeneyKarti(BuildContext context, Deney d) {
     return _bantliKart(
       bantRengi: AppColors.bant,
       bantSolda: true,
@@ -266,24 +174,18 @@ class _AnaSayfaState extends State<AnaSayfa> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          const Row(
             children: [
-              const Icon(Icons.science_outlined, size: 16, color: AppColors.vurguYesil),
-              const SizedBox(width: 6),
-              const Expanded(
+              Icon(Icons.science_outlined, size: 16, color: AppColors.vurguYesil),
+              SizedBox(width: 6),
+              Expanded(
                 child: Text('AKTİF DENEY', style: TextStyle(fontSize: 12, color: AppColors.vurguYesil)),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(color: AppColors.naneYesili, borderRadius: BorderRadius.circular(12)),
-                child: const Text('Devam ediyor',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.vurguYesil)),
-              ),
+              Rozet('Devam ediyor'),
             ],
           ),
           const SizedBox(height: 10),
-          const Text('Asit–Baz Titrasyonu',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500, color: AppColors.koyuYesil)),
+          Text(d.ad, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500, color: AppColors.koyuYesil)),
           const SizedBox(height: 4),
           const Text('Deney bilgilerini ve ölçümlerini kaydetmeye devam edebilirsin.',
               style: TextStyle(fontSize: 13, color: AppColors.griYazi)),
@@ -292,8 +194,8 @@ class _AnaSayfaState extends State<AnaSayfa> {
             spacing: 8,
             runSpacing: 6,
             children: [
-              _bilgiCipi(Icons.science_outlined, '3 kimyasal'),
-              _bilgiCipi(Icons.schedule, 'Başlangıç 10:24'),
+              _bilgiCipi(Icons.science_outlined, '${d.malzemeler.length} kimyasal'),
+              _bilgiCipi(Icons.schedule, 'Başlangıç ${saatYaz(d.baslangic)}'),
             ],
           ),
           const SizedBox(height: 12),
@@ -302,7 +204,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
               Expanded(
                 flex: 7,
                 child: FilledButton(
-                  onPressed: () => _hazirlaniyorAc('Deney Bilgileri', Icons.science_outlined),
+                  onPressed: () => sayfaAc(context, DeneyBilgileri(d)),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.koyuYesil,
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
@@ -315,7 +217,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
               Expanded(
                 flex: 5,
                 child: OutlinedButton(
-                  onPressed: () => _hazirlaniyorAc('Deney Bilgileri', Icons.science_outlined),
+                  onPressed: () => sayfaAc(context, DeneyBilgileri(d, sonaGit: true)),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.koyuYesil,
                     side: const BorderSide(color: AppColors.kenar),
@@ -327,6 +229,56 @@ class _AnaSayfaState extends State<AnaSayfa> {
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bekleyenKarti(BuildContext context, Deney d) {
+    return _bantliKart(
+      bantRengi: AppColors.turuncu,
+      bantSolda: true,
+      renk: AppColors.seftali,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.verified_user_outlined, size: 16, color: AppColors.uyari),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(d.aktarildi ? 'İKİNCİL YETKİLİDE' : 'ONAY BEKLİYOR',
+                    style: const TextStyle(fontSize: 12, color: AppColors.uyari)),
+              ),
+              Text('${d.tehlikeliler.length} tehlikeli malzeme',
+                  style: const TextStyle(fontSize: 12, color: AppColors.griYazi)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(d.ad, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500, color: AppColors.koyuYesil)),
+          const SizedBox(height: 12),
+          AnaButon(lab.kararVerebilir(d) ? 'Karar ver' : 'Onay durumunu gör',
+              ikon: Icons.arrow_forward, dokun: () => sayfaAc(context, YoneticiOnayi(d))),
+        ],
+      ),
+    );
+  }
+
+  Widget _deneyYokKarti(BuildContext context) {
+    return _bantliKart(
+      bantRengi: AppColors.bant,
+      bantSolda: true,
+      renk: Colors.white,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Aktif deneyin yok',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500, color: AppColors.koyuYesil)),
+          const SizedBox(height: 4),
+          const Text('Şişelerini okutarak yeni bir deney başlatabilirsin.',
+              style: TextStyle(fontSize: 13, color: AppColors.griYazi)),
+          const SizedBox(height: 12),
+          AnaButon('Deney ekle', ikon: Icons.add, dokun: () => sayfaAc(context, const DeneyEkle())),
         ],
       ),
     );
@@ -348,7 +300,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
 
   // ---- Yapılacaklar ----
 
-  Widget _yapilacaklarKarti() {
+  Widget _yapilacaklarKarti(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(left: 40), // Figma'da sağa kaymış not kâğıdı
       child: _bantliKart(
@@ -365,7 +317,7 @@ class _AnaSayfaState extends State<AnaSayfa> {
                       style: TextStyle(fontWeight: FontWeight.w500, color: AppColors.koyuYesil)),
                 ),
                 IconButton(
-                  onPressed: _yapilacakEkle,
+                  onPressed: () => yapilacakEkle(context),
                   tooltip: 'Yapılacak ekle',
                   style: IconButton.styleFrom(
                     backgroundColor: AppColors.koyuSeftali,
@@ -375,143 +327,58 @@ class _AnaSayfaState extends State<AnaSayfa> {
                 ),
               ],
             ),
-            if (_yapilacaklar.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('Yapılacak işin yok. + ile ekleyebilirsin.',
-                    style: TextStyle(fontSize: 13, color: AppColors.griYazi)),
-              ),
-            for (final y in _yapilacaklar) _yapilacakSatiri(y),
+            const YapilacakListesi(),
           ],
         ),
       ),
     );
-  }
-
-  // Dokununca işaretlenir; tamamlananın yanında silme butonu çıkar
-  Widget _yapilacakSatiri(Yapilacak y) {
-    return InkWell(
-      onTap: () => setState(() => y.tamam = !y.tamam),
-      borderRadius: BorderRadius.circular(8),
-      child: Row(
-        children: [
-          Checkbox(
-            value: y.tamam,
-            onChanged: (_) => setState(() => y.tamam = !y.tamam),
-            activeColor: AppColors.vurguYesil,
-            fillColor: y.tamam ? null : const WidgetStatePropertyAll(Colors.white),
-            side: const BorderSide(color: AppColors.kenar),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-            visualDensity: VisualDensity.compact,
-          ),
-          const SizedBox(width: 4),
-          Expanded(
-            child: Text(
-              y.metin,
-              style: TextStyle(
-                fontSize: 14,
-                color: y.tamam ? AppColors.griYazi : AppColors.koyuYesil,
-                decoration: y.tamam ? TextDecoration.lineThrough : null,
-              ),
-            ),
-          ),
-          if (y.tamam)
-            IconButton(
-              onPressed: () => setState(() => _yapilacaklar.remove(y)),
-              tooltip: 'Sil',
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.close, size: 16, color: AppColors.griYazi),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _yapilacakEkle() async {
-    var yazi = '';
-    final yeni = await _altPencere<String>(
-      (context) => Padding(
-        // Klavye açılınca pencere yukarı çıksın
-        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _pencereBasligi('Yapılacak ekle'),
-            const SizedBox(height: 12),
-            TextField(
-              autofocus: true,
-              maxLength: 80,
-              textCapitalization: TextCapitalization.sentences,
-              onChanged: (v) => yazi = v,
-              onSubmitted: (v) => Navigator.pop(context, v),
-              decoration: InputDecoration(
-                hintText: 'Örn. Büretleri temizle',
-                hintStyle: const TextStyle(color: AppColors.griYazi),
-                filled: true,
-                fillColor: AppColors.girdiZemin,
-                border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-              ),
-            ),
-            const SizedBox(height: 8),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, yazi),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.koyuYesil,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              ),
-              child: const Text('Ekle'),
-            ),
-          ],
-        ),
-      ),
-    );
-    final metin = yeni?.trim() ?? '';
-    if (metin.isEmpty || !mounted) return;
-    setState(() => _yapilacaklar.add(Yapilacak(metin)));
   }
 
   // ---- Bildirimler ----
 
-  Future<void> _bildirimleriAc() async {
-    final envantereGit = await _altPencere<bool>(
-      (context) => ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.all(20),
+  // Pencere, dokunulan bildirimin yapacağı işi döndürür
+  Future<void> _bildirimleriAc(BuildContext context) async {
+    final bekleyen = _kararBekleyenler;
+    final aktarim = _aktarimlar;
+    final uyari = _uyarilar;
+    final secilen = await altPencere<VoidCallback>(
+      context,
+      'Bildirimler',
+      (pencere) => Column(
         children: [
-          _pencereBasligi('Bildirimler'),
-          const SizedBox(height: 8),
-          if (_uyarilar.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Text('Yeni bildirimin yok.',
-                  textAlign: TextAlign.center, style: TextStyle(color: AppColors.griYazi)),
-            ),
-          for (final u in _uyarilar)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Material(
-                color: AppColors.seftali,
-                borderRadius: BorderRadius.circular(16),
-                clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  onTap: () => Navigator.pop(context, true),
-                  leading: const Icon(Icons.warning_amber_rounded, color: AppColors.uyari),
-                  title: Text(u.ad,
-                      style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.koyuYesil)),
-                  subtitle: Text(_uyariYazisi(u),
-                      style: const TextStyle(fontSize: 12, color: AppColors.griYazi)),
-                  trailing: const Icon(Icons.chevron_right, size: 20, color: AppColors.griYazi),
-                ),
-              ),
-            ),
+          if (bekleyen.isEmpty && aktarim.isEmpty && uyari.isEmpty)
+            const BosBilgi(Icons.notifications_none, 'Yeni bildirimin yok.'),
+          for (final d in bekleyen)
+            _bildirim(pencere, Icons.verified_user_outlined, d.ad, '${d.ogretmen} onay bekliyor',
+                () => sayfaAc(context, YoneticiOnayi(d))),
+          for (final u in aktarim)
+            _bildirim(pencere, Icons.swap_horiz, u.ad, 'Aktif dolaba aktarım istendi · onaylamak için dokun',
+                () => lab.aktifDolabaAl(u)),
+          for (final u in uyari)
+            _bildirim(pencere, Icons.warning_amber_rounded, u.ad, _uyariYazisi(u), () => sekmeyeGit(context, 1)),
         ],
       ),
     );
-    if (envantereGit == true && mounted) widget.sekmeyeGit(1);
+    secilen?.call();
+  }
+
+  Widget _bildirim(BuildContext pencere, IconData ikon, String baslik, String yazi, VoidCallback yapilacak) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: AppColors.seftali,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          onTap: () => Navigator.pop(pencere, yapilacak),
+          leading: Icon(ikon, color: AppColors.uyari),
+          title: Text(baslik,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.koyuYesil)),
+          subtitle: Text(yazi, style: const TextStyle(fontSize: 12, color: AppColors.griYazi)),
+          trailing: const Icon(Icons.chevron_right, size: 20, color: AppColors.griYazi),
+        ),
+      ),
+    );
   }
 
   String _uyariYazisi(Urun u) {
@@ -523,7 +390,9 @@ class _AnaSayfaState extends State<AnaSayfa> {
 
   // ---- Son deneyler ----
 
-  Widget _sonDeneyler() {
+  Widget _sonDeneyler(BuildContext context) {
+    final son = lab.gecmis.firstOrNull;
+    final yanici = son?.malzemeler.any((m) => m.tehlike == 'Yanıcı') ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -533,27 +402,30 @@ class _AnaSayfaState extends State<AnaSayfa> {
               child: Text('Son deneylerim',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: AppColors.koyuYesil)),
             ),
-            _baglanti('Tümünü gör', () => widget.sekmeyeGit(2)),
+            _baglanti('Tümünü gör', () {
+              gecmisiGoster.value = true;
+              sekmeyeGit(context, 2);
+            }),
           ],
         ),
-        Material(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            onTap: () => widget.sekmeyeGit(2),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-            leading: const CircleAvatar(
-              backgroundColor: AppColors.turuncu,
-              child: Icon(Icons.local_fire_department_outlined, size: 20, color: AppColors.koyuYesil),
+        if (son != null)
+          Kart(
+            ic: EdgeInsets.zero,
+            child: ListTile(
+              onTap: () => sayfaAc(context, DeneyAyrinti(deney: son)),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              leading: CircleAvatar(
+                backgroundColor: AppColors.turuncu,
+                child: Icon(yanici ? Icons.local_fire_department_outlined : Icons.science_outlined,
+                    size: 20, color: AppColors.koyuYesil),
+              ),
+              title: Text(son.ad,
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.koyuYesil)),
+              subtitle: Text('${gunYaz(son.baslangic)} · ${son.malzemeler.length} kimyasal · Tamamlandı',
+                  style: const TextStyle(fontSize: 12, color: AppColors.griYazi)),
+              trailing: const Icon(Icons.chevron_right, size: 20, color: AppColors.griYazi),
             ),
-            title: const Text('Alev Testi',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.koyuYesil)),
-            subtitle: const Text('Dün · 4 kimyasal · Tamamlandı',
-                style: TextStyle(fontSize: 12, color: AppColors.griYazi)),
-            trailing: const Icon(Icons.chevron_right, size: 20, color: AppColors.griYazi),
           ),
-        ),
       ],
     );
   }
@@ -610,38 +482,4 @@ class _AnaSayfaState extends State<AnaSayfa> {
       ),
     );
   }
-
-  Future<T?> _altPencere<T>(WidgetBuilder icerik) {
-    return showModalBottomSheet<T>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.white,
-      builder: icerik,
-    );
-  }
-
-  Widget _pencereBasligi(String yazi) {
-    return Row(
-      children: [
-        Expanded(child: Text(yazi, style: const TextStyle(fontSize: 20, color: AppColors.koyuYesil))),
-        IconButton(
-          onPressed: () => Navigator.pop(context),
-          tooltip: 'Kapat',
-          style: IconButton.styleFrom(
-            backgroundColor: AppColors.girdiZemin,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          ),
-          icon: const Icon(Icons.close, size: 20, color: AppColors.koyuYesil),
-        ),
-      ],
-    );
-  }
-}
-
-// Bir yapılacak iş: metni ve tamamlanıp tamamlanmadığı
-class Yapilacak {
-  final String metin;
-  bool tamam;
-  Yapilacak(this.metin, {this.tamam = false});
 }
