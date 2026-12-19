@@ -5,6 +5,7 @@ import 'package:lab_app/renkler.dart';
 import 'package:lab_app/servisler/kullanici_servisi.dart';
 import 'package:lab_app/ekranlar/ilk_kurulum.dart';
 import 'package:lab_app/main.dart';
+import 'package:lab_app/parcalar/alt_menu.dart';
 
 class GirisEkrani extends StatefulWidget {
   const GirisEkrani({super.key});
@@ -32,7 +33,10 @@ class _GirisEkraniState extends State<GirisEkrani> {
     // GEÇİCİ: geliştirirken iki alan da boşsa giriş yapmadan ana sayfayı aç.
     // Yalnızca debug modda çalışır. Giriş tamamlanınca bu bloğu sil.
     if (kDebugMode && _no.text.trim().isEmpty && _sifre.text.isEmpty) {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const AnaIskelet()));
+      Navigator.push(
+        context,
+        MaterialPageRoute(settings: const RouteSettings(name: anaRota), builder: (_) => const AnaIskelet()),
+      );
       return;
     }
     if (_no.text.trim().isEmpty || _sifre.text.isEmpty) {

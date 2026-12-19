@@ -15,6 +15,11 @@ class AppColors {
   static const griYazi = Color(0xFF65776F);
   static const kenar = Color(0xFFDCE5E0); // yazı kutusu kenarları
 
+  // Yalnızca Yönetici Onayı ekranı
+  static const onayButonu = Color(0xFFB85232);
+  static const onayYazi = Color(0xFF4A2C26);
+  static const onayGri = Color(0xFF86655C);
+
   // Yalnızca giriş ekranları
   static const girisZemin = Color(0xFFD8E8E4);
   static const krem = Color(0xFFFFFAF0);
