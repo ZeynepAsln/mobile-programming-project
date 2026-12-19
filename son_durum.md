@@ -1,86 +1,85 @@
 # Laby: Son Durum
 
-**Tarih:** 17 Aralık 2026 · **Dal:** `emin` (`11cf2ad`)
+**Tarih:** 19 Aralık 2026 · **Dal:** `emin`
 
 Bu dosya yalnızca Flutter arayüzünün durumunu anlatır. Firebase ve güvenlik işleri kapsam dışıdır.
 
 ## Özet
 
-Toplam 18 sayfanın 7'sinin arayüzü hazır, 11'i henüz yapılmadı.
+18 sayfanın tamamının arayüzü hazır ve sayfalar birbirine bağlı. Şişe okutma sahte. Deney, kullanıcı, not, log ve planlar yalnızca bellekte tutuluyor; uygulama kapanınca veya yeniden giriş yapılınca başa dönüyor.
 
-| # | Sayfa | Figma tasarımı | Durum |
-|---|---|---|---|
-| 1 | Giriş | Yok | ✅ Hazır |
-| 2 | İlk Kurulum / Şifre Oluştur | Var | ✅ Hazır |
-| 3 | Ürün Ekle | Var | ✅ Hazır |
-| 4 | Araçlarım | Var | ✅ Hazır |
-| 5 | Envanter | Var | ✅ Hazır |
-| 6 | Ana Sayfa | Var | ✅ Hazır, deneyler sahte veri |
-| 7 | Deney Ekle | Var | ❌ Yapılmadı |
-| 8 | Yönetici Onayı | Var | ❌ Yapılmadı |
-| 9 | Deney Bilgileri | Var | ❌ Yapılmadı |
-| 10 | Malzeme Ekle | Var | ❌ Yapılmadı |
-| 11 | Deneyler | Var | ❌ Yapılmadı |
-| 12 | Kullanıcılar | Var | ❌ Yapılmadı |
-| 13 | Kullanıcı Ekle | Var | ❌ Yapılmadı |
-| 14 | QR / NFC Okut | Var | ✅ Arayüz hazır, okuma sahte |
-| 15 | Notlarım | Yok | ❌ Yapılmadı |
-| 16 | QR Üret | Yok | ❌ Yapılmadı |
-| 17 | Loglar | Yok | ❌ Yapılmadı |
-| 18 | Takvim | Yok | ❌ Yapılmadı |
+| # | Sayfa | Figma tasarımı | Dosya | Durum |
+|---|---|---|---|---|
+| 1 | Giriş | Yok | `giris.dart` | ✅ Hazır, geçici giriş kısayolu var |
+| 2 | İlk Kurulum / Şifre Oluştur | Var | `ilk_kurulum.dart` | ✅ Hazır |
+| 3 | Ürün Ekle | Var | `urun_ekle.dart` | ✅ Hazır, okutulan etiket kodu kaydedilmiyor |
+| 4 | Araçlarım | Var | `araclarim.dart` | ✅ Hazır |
+| 5 | Envanter | Var | `envanter.dart` | ✅ Hazır |
+| 6 | Ana Sayfa | Var | `ana_sayfa.dart` | ✅ Hazır |
+| 7 | Deney Ekle | Var | `deney_ekle.dart` | ✅ Hazır, okuma sahte |
+| 8 | Yönetici Onayı | Var | `yonetici_onayi.dart` | ✅ Hazır |
+| 9 | Deney Bilgileri | Var | `deney_bilgileri.dart` | ✅ Hazır |
+| 10 | Malzeme Ekle | Var | `malzeme_ekle.dart` | ✅ Hazır, okuma sahte |
+| 11 | Deneyler | Var | `deneyler.dart`, `deney_ayrinti.dart` | ✅ Hazır |
+| 12 | Kullanıcılar | Var | `kullanicilar.dart` | ✅ Hazır |
+| 13 | Kullanıcı Ekle | Var | `kullanici_ekle.dart` | ✅ Hazır |
+| 14 | QR / NFC Okut | Var | `etiket_okut.dart` | ✅ Hazır, okuma sahte |
+| 15 | Notlarım | Yok | `notlarim.dart` | ✅ Hazır |
+| 16 | QR Üret | Yok | `qr_uret.dart` | ✅ Hazır |
+| 17 | Loglar | Yok | `loglar.dart` | ✅ Hazır |
+| 18 | Takvim | Yok | `takvim.dart` | ✅ Hazır |
 
-Figma tasarımı olmayan sayfalar uygulamanın genel temasına göre tasarlanır.
+Sayfalar `lib/ekranlar/` klasöründedir. Figma tasarımı olmayanlar genel temaya göre tasarlandı. Deney Ayrıntısı ekranı da tasarımda yoktu; Deneyler'deki kartlar açılabilsin diye eklendi.
 
-## Hazır sayfalar
+## Uygulanan kurallar
 
-| Sayfa | Dosya | Çalışanlar | Eksikler |
-|---|---|---|---|
-| **1. Giriş** | `giris.dart` | Numara ve şifreyle giriş, hata mesajları, şifreyi göster/gizle | Geçici giriş kısayolu kaldırılacak |
-| **2. İlk Kurulum** | `ilk_kurulum.dart` | Geçici kodu doğrulama, şifre oluşturma | - |
-| **3. Ürün Ekle** | `urun_ekle.dart` | Zorunlu alan kontrolü, tehlikeli birleşim seçimi, ürün kaydı | Okutulan etiket kodu kaydedilmiyor, çünkü okuma henüz sahte |
-| **4. Araçlarım** | `araclarim.dart` | Altı araç kartı, rol rozeti, profil ve çıkış. Kullanıcı Ekle yalnızca yöneticiye görünür | Ürün Ekle dışındaki beş kartın sayfası yok |
-| **5. Envanter** | `envanter.dart` | Firestore'dan canlı liste. Ad, formül, CAS ve QR ile arama. Konum, SKT, stok ve tehlike filtreleri. Ürün ayrıntısı | Depodaki ürün için yöneticiden aktarım isteme |
-| **6. Ana Sayfa** | `ana_sayfa.dart` | Haftalık ve aylık takvim, SKT ve stok bildirimleri, yapılacak ekleme, işaretleme ve silme | Aktif deney ve son deneyler sahte. Yapılacaklar kaydedilmiyor. Deney butonlarının sayfası yok |
-| **14. QR / NFC Okut** | `etiket_okut.dart` | QR ve NFC görünümleri arasında geçiş | Kamera ve NFC bağlı değil; dokununca örnek kod döner |
+Kurallar proje belgelerinden alındı ve `lib/servisler/lab_verisi.dart` içinde toplandı.
 
-Dosyalar `lib/ekranlar/` klasöründedir. Yüzen alt menü `lib/main.dart` içindedir.
+- SKT'si geçen, stoğu biten veya depodaki ürün deneye eklenemez.
+- Depodaki ürünü yönetici aktif dolaba taşır; öğretmen aktarım ister.
+- Tehlikeli ürün veya tehlikeli birleşim varsa deney yönetici onayına gider. 60 saniyede karar verilmezse onay ikincil yetkiliye aktarılır.
+- Öğretmen kendi deneyini onaylayamaz.
+- Deney bitince kullanılan miktar stoktan düşer. Stoktan fazla miktar girilemez.
+- Yapılan işlemler Loglar sayfasına yazılır.
+- Ürün Ekle, Kullanıcı Ekle, QR Üret ve Loglar yalnızca yöneticiye görünür.
 
-## Yapılmayan sayfalar
+## Klasörler
 
-Uygulamada bu sayfalardan birine giden butonlar şimdilik "Bu sayfa hazırlanıyor" ekranını (`hazirlaniyor.dart`) açar. Yönetici Onayı, Malzeme Ekle ve Kullanıcı Ekle sayfalarına giden ayrı bir buton henüz yok.
-
-| Sayfa | İçermesi gerekenler |
+| Klasör | İçerik |
 |---|---|
-| **7. Deney Ekle** | NFC, QR veya isimle ürün ekleme, taranan ürün listesi, deney adı penceresi. SKT'si geçen veya depodaki ürünü engelleme |
-| **8. Yönetici Onayı** | Öğretmen, deney ve tehlikeli malzeme bilgisi, 60 saniyelik geri sayım, Onayla ve Reddet |
-| **9. Deney Bilgileri** | Malzeme miktarları, sonuç, sınıf, süre, puan, not ve Deneyi bitir |
-| **10. Malzeme Ekle** | Devam eden deneye QR/NFC ile ürün ekleme |
-| **11. Deneyler** | Hazır deneyler ve geçmiş deneylerim sekmeleri, arama, filtreler, stok rozeti |
-| **12. Kullanıcılar** | Kullanıcı listesi, yetki düzenleme, şifre yenileme |
-| **13. Kullanıcı Ekle** | Ad, soyad, rol ve ikincil onay yetkisi. Kayıttan sonra numara ve geçici kod |
-| **15. Notlarım** | Kişisel notlar ve yapılacaklar |
-| **16. QR Üret** | Boş şişe etiketlerini toplu üretme, PDF alma |
-| **17. Loglar** | İşlem geçmişi, kullanıcı ve tarih filtresi |
-| **18. Takvim** | Deneyleri ve planları gün gün gösterme. Ana sayfada yalnızca tarihleri gösteren aylık görünüm var |
+| `lib/ekranlar/` | Sayfalar |
+| `lib/parcalar/` | Ortak parçalar: alt menü, başlık, kart, düğme, tarama alanı, yapılacaklar |
+| `lib/modeller/` | Ürün, deney, kullanıcı, log, not ve plan sınıfları |
+| `lib/servisler/` | Firebase servisleri ve ortak veri (`lab_verisi.dart`) |
+
+Yeni paketler: `pdf`, `printing`, `barcode_widget`, `flutter_localizations`. Projeyi çektikten sonra `flutter pub get` çalıştırılmalı.
+
+## Eksikler
+
+- Kamera ve NFC bağlı değil; tarama alanına dokununca sıradaki uygun ürün eklenir.
+- Deneyler, kullanıcılar, notlar, yapılacaklar, loglar ve planlar veritabanına kaydedilmiyor. Stok düşümü ve dolap değişikliği de Firestore'a yazılmıyor.
+- Kullanıcı Ekle gerçek hesap açmıyor; gösterilen geçici kodla giriş yapılamaz.
+
+## Ekipçe karar verilecek
+
+- Devam eden deneye sonradan tehlikeli malzeme eklenince yeniden yönetici onayı istenmiyor. Belgelerde bununla ilgili kural yok.
 
 ## Teslimden önce kaldırılacak geçici kodlar
 
-İlk ikisi yalnızca geliştirme (debug) modunda çalışır.
-
-- **Boş alanlarla giriş:** `lib/ekranlar/giris.dart`, `_girisYap` içinde.
-- **Örnek kullanıcı (Elif Yılmaz, Yönetici):** `lib/yardimcilar.dart` içindeki `ornekKullanici`. Ana Sayfa ve Araçlarım kullanıyor.
+- **Boş alanlarla giriş:** `lib/ekranlar/giris.dart`, `_girisYap` içinde. Yalnızca geliştirme (debug) modunda çalışır.
+- **Örnek kullanıcı (Elif Yılmaz, Yönetici):** `lib/yardimcilar.dart` içindeki `ornekKullanici`. Yalnızca geliştirme modunda kullanılır.
+- **Örnek veriler:** `lib/servisler/lab_verisi.dart`, `_ornekVerileriKur` içinde. Yayın sürümünde de görünür.
 - **Örnek etiket kodu (`LBY-00427`):** `lib/ekranlar/etiket_okut.dart` içinde.
-- **Sahte deney ve yapılacaklar:** `lib/ekranlar/ana_sayfa.dart` içinde.
 
 ## Test durumu
 
-- 1–6. sayfalar ve QR/NFC Okut tarayıcıda 390 ve 320 px genişlikte denendi; bilinen açık arayüz hatası yok.
+- Figma tasarımı olan sayfalar tasarımla iki kez karşılaştırıldı. Sayfalar 390 px genişlikte denendi, çoğuna 320 px'de de bakıldı.
+- Sayfa geçişleri, takvim, düğmeler ve formlar tarayıcıda üç tur denendi; bilinen açık hata yok.
 - `flutter analyze` hata vermiyor, yalnızca `material.dart` için kullanımdan kalkma bilgisi gösteriyor.
-- **Denenmeyenler:** telefon ve emülatör, gerçek hesapla giriş, geçici kodla hesap açma, veritabanına ürün kaydetme.
+- **Denenmeyenler:** telefon ve emülatör, gerçek hesapla giriş, geçici kodla hesap açma, veritabanına ürün kaydetme, "PDF al" düğmesinin paylaşma penceresi (PDF'in kendisi üretiliyor).
 
-## Önerilen sıra
+## Bilinen sorun: Android derlemesi
 
-1. Deney akışı: Deney Ekle, Yönetici Onayı, Deney Bilgileri, Malzeme Ekle (7–10)
-2. Deneyler (11) ve Ana Sayfa'daki sahte deneylerin kaldırılması
-3. Kullanıcılar ve Kullanıcı Ekle (12–13)
-4. Notlarım, QR Üret, Loglar, Takvim (15–18)
+`flutter build apk` şu an duruyor: `android/settings.gradle.kts` içindeki Android Gradle Plugin sürümü 9.1.0, Flutter en az 9.1.1 istiyor. Bu ayar değiştirilmedi.
+
+Sürüm denetimi atlanınca (`flutter build apk --debug --android-skip-build-dependency-validation`) debug APK'sı derleniyor. Yani yeni paketler Android derlemesini bozmuyor; kalıcı çözüm sürümü 9.1.1'e yükseltmek.

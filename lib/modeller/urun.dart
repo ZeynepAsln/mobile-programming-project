@@ -51,6 +51,24 @@ class Urun {
   // Stok kritik seviyeye indiyse
   bool get stokKritik => miktar <= kritikSeviye;
 
+  // Deneyde kullanılınca yönetici onayı isteyen ürün
+  bool get tehlikeli => tehlike.isNotEmpty && tehlike != 'Tehlikesiz';
+
+  bool get depoda => konum == 'Depo Dolap';
+
+  // Aynı ürünün miktarı veya dolabı değişmiş hâli
+  Urun degistir({double? miktar, String? konum, bool? onayGerekli}) {
+    return Urun(
+      id: id, ad: ad, formul: formul, casNo: casNo, qrKod: qrKod,
+      konsantrasyon: konsantrasyon, baslangicMiktari: baslangicMiktari,
+      kritikSeviye: kritikSeviye, birim: birim, skt: skt, tehlike: tehlike,
+      not: not, tehlikeliEslesmeler: tehlikeliEslesmeler,
+      miktar: miktar ?? this.miktar,
+      konum: konum ?? this.konum,
+      onayGerekli: onayGerekli ?? this.onayGerekli,
+    );
+  }
+
   // 240.0 -> "240 mL"
   String miktarYaz(double deger) {
     final sayi = deger % 1 == 0 ? deger.toInt().toString() : deger.toString();
