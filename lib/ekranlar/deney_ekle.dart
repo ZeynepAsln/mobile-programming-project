@@ -1,398 +1,273 @@
 import 'package:flutter/material.dart';
 import 'package:lab_app/renkler.dart';
+import 'package:lab_app/modeller/deney.dart';
 import 'package:lab_app/modeller/urun.dart';
-import 'package:lab_app/servisler/urun_servisi.dart';
-import 'package:lab_app/servisler/deney_servisi.dart';
-import 'package:lab_app/servisler/kullanici_servisi.dart';
+import 'package:lab_app/parcalar/alt_menu.dart';
+import 'package:lab_app/parcalar/ortak.dart';
+import 'package:lab_app/parcalar/sise_okutma.dart';
+import 'package:lab_app/parcalar/tarama_alani.dart';
+import 'package:lab_app/servisler/lab_verisi.dart';
+import 'package:lab_app/ekranlar/deney_bilgileri.dart';
+import 'package:lab_app/ekranlar/yonetici_onayi.dart';
 
+// Yeni deney: şişeleri tara, deneye ad ver, gerekiyorsa onaya gönder
 class DeneyEkle extends StatefulWidget {
-  const DeneyEkle({super.key});
+  final String? deneyAdi; // kütüphaneden veya takvimden gelince hazır gelir
+  const DeneyEkle({super.key, this.deneyAdi});
 
   @override
   State<DeneyEkle> createState() => _DeneyEkleState();
 }
 
 class _DeneyEkleState extends State<DeneyEkle> {
-  final _deneyServisi = DeneyServisi();
-  late final Future<Map<String, dynamic>?> _kullanici = KullaniciServisi().mevcutKullanici();
-  final List<Urun> _secilenler = [];
-  bool _kaydediliyor = false;
+  bool _qrModu = false;
+  bool _araniyor = false;
+  final List<Urun> _secilen = [];
+  late String _ad = widget.deneyAdi ?? '';
 
-  void _bilgi(String mesaj) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mesaj)));
+  Set<String> get _idler => {for (final u in _secilen) u.id};
+
+  void _ekle(Urun? u) {
+    if (urunUygunMu(context, u, _idler)) setState(() => _secilen.add(u!));
+  }
+
+  Future<void> _okut() async {
+    setState(() => _araniyor = true);
+    final u = await siseOkut(_idler);
+    if (!mounted) return;
+    setState(() => _araniyor = false);
+    _ekle(u);
+  }
+
+  Future<void> _isimleEkle() async {
+    final u = await isimleSec(context, _idler);
+    if (u != null && mounted) _ekle(u);
   }
 
   @override
   Widget build(BuildContext context) {
-    final gerekce = _deneyServisi.onayGerekcesi(_secilenler);
-
+    final bos = _secilen.isEmpty;
+    final hazir = widget.deneyAdi == null ? null : lab.hazirBul(widget.deneyAdi!);
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: AppColors.arkaPlan,
-        title: const Text('Deney Ekle'),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 12),
-            child: Chip(
-              label: Text('Ürün seçimi'),
-              backgroundColor: AppColors.naneYesili,
-              side: BorderSide.none,
+      extendBody: true,
+      bottomNavigationBar: const AltMenu(deneyEkleAcik: true),
+      body: Builder(
+        builder: (context) => ListView(
+          padding: EdgeInsets.fromLTRB(
+              16, 16 + MediaQuery.paddingOf(context).top, 16, 16 + MediaQuery.paddingOf(context).bottom),
+          children: [
+            const SayfaBasligi(
+              baslik: 'Deney Ekle',
+              altBaslik: 'Kimyasal şişelerini tek tek tara',
+              sag: Rozet('Ürün seçimi'),
             ),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text('Kimyasal şişelerini tek tek tara', style: TextStyle(color: AppColors.griYazi)),
-          const SizedBox(height: 12),
-          _taramaKarti(),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              const Expanded(
-                child: Text('Seçilen ürünler',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.koyuYesil)),
-              ),
-              Text('${_secilenler.length} ürün', style: const TextStyle(color: AppColors.griYazi)),
+            const SizedBox(height: 14),
+            if (hazir != null) ...[
+              _gerekliler(hazir),
+              const SizedBox(height: 10),
             ],
-          ),
-          const SizedBox(height: 8),
-          if (_secilenler.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-              child: const Center(
-                child: Text('Taradığın ürünler burada görünecek.', style: TextStyle(color: AppColors.griYazi)),
-              ),
-            ),
-          for (final u in _secilenler) _secilenSatiri(u),
-          if (gerekce != null) ...[
-            const SizedBox(height: 12),
-            _onayUyarisi(gerekce),
-          ],
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: _secilenler.isEmpty || _kaydediliyor ? null : _tamamla,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.koyuYesil,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-            ),
-            icon: const Icon(Icons.arrow_forward),
-            label: Text(_kaydediliyor ? 'Kaydediliyor...' : 'Ürün seçimini tamamla'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // NFC alanı, QR butonu ve "İsimle ekle"
-  Widget _taramaKarti() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('NFC ile ürün ekle', style: TextStyle(fontWeight: FontWeight.w600)),
-                    SizedBox(height: 2),
-                    Text('Tarayıcı hazır', style: TextStyle(fontSize: 12, color: AppColors.griYazi)),
-                  ],
-                ),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => _bilgi('QR okuma kamera ister, simülatörde çalışmaz. Sonraki sürümde eklenecek.'),
-                icon: const Icon(Icons.qr_code_scanner, size: 18),
-                label: const Text('QR ile tara'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          GestureDetector(
-            onTap: () => _bilgi('NFC gerçek bir iPhone gerektirir. Şimdilik "İsimle ekle"yi kullan.'),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
-              decoration: BoxDecoration(color: AppColors.naneYesili, borderRadius: BorderRadius.circular(20)),
-              child: const Column(
+            Kart(
+              ic: const EdgeInsets.all(12),
+              child: Column(
                 children: [
-                  CircleAvatar(
-                    radius: 36,
-                    backgroundColor: Colors.white,
-                    child: Icon(Icons.contactless_outlined, size: 32, color: AppColors.koyuYesil),
+                  TaramaAlani(
+                    qrModu: _qrModu,
+                    islem: 'ürün ekle',
+                    nfcDurumu: bos ? 'Tarayıcı hazır' : 'Yeni tarama için hazır',
+                    nfcBaslik: bos ? 'Şişeyi telefonun arkasına yaklaştır' : 'Yeni bir şişe okutabilirsin',
+                    nfcAciklama: bos
+                        ? 'Okutulduğunda ürün aşağıdaki listeye eklenir.'
+                        : 'Eklenen ürün listede kalır, tarayıcı yeniden aktifleşir.',
+                    qrYazisi: 'Kamerayı QR koduna tut',
+                    araniyor: _araniyor,
+                    modDegistir: () => setState(() => _qrModu = !_qrModu),
+                    okut: _okut,
                   ),
-                  SizedBox(height: 12),
-                  Text('Şişeyi telefonun arkasına yaklaştır',
-                      textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w600)),
-                  SizedBox(height: 4),
-                  Text('Okutulduğunda ürün aşağıdaki listeye eklenir.',
-                      textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.griYazi)),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _isimleEkle,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.koyuYesil,
+                      side: const BorderSide(color: AppColors.kenar),
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                    icon: const Icon(Icons.keyboard_alt_outlined, size: 20),
+                    label: const Text('İsimle ekle', style: TextStyle(fontSize: 16)),
+                  ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _isimleEkle,
-            icon: const Icon(Icons.keyboard_outlined),
-            label: const Text('İsimle ekle'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _secilenSatiri(Urun u) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        child: ListTile(
-          leading: CircleAvatar(
-            backgroundColor: AppColors.naneYesili,
-            child: Icon(u.onayGerekli ? Icons.lock_outline : Icons.science_outlined,
-                size: 18, color: AppColors.koyuYesil),
-          ),
-          title: Text(u.ad, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text('${u.qrKod.isEmpty ? 'Etiketsiz' : u.qrKod} · ${u.miktarYaz(u.miktar)}'),
-          trailing: IconButton(
-            onPressed: () => setState(() => _secilenler.remove(u)),
-            icon: const Icon(Icons.remove_circle_outline, color: AppColors.turuncu),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _onayUyarisi(String gerekce) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: AppColors.seftali, borderRadius: BorderRadius.circular(16)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.verified_user_outlined, color: AppColors.turuncu),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Bu deney yönetici onayı gerektirecek',
-                    style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.koyuYesil)),
-                const SizedBox(height: 4),
-                Text(gerekce, style: const TextStyle(fontSize: 12, color: AppColors.koyuYesil)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Alttan açılan listeden ürün seç
-  Future<void> _isimleEkle() async {
-    final secilen = await showModalBottomSheet<Urun>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.arkaPlan,
-      builder: (_) => _UrunSecici(haric: _secilenler.map((u) => u.id).toSet()),
-    );
-    if (secilen != null) setState(() => _secilenler.add(secilen));
-  }
-
-  // Deney adını sor, sonra Firestore'a kaydet
-  Future<void> _tamamla() async {
-    final onayGerekli = _deneyServisi.onayGerekcesi(_secilenler) != null;
-    final ad = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _DeneyAdiSayfasi(onayGerekli: onayGerekli),
-    );
-    if (ad == null || ad.isEmpty) return;
-
-    setState(() => _kaydediliyor = true);
-    try {
-      final kullanici = await _kullanici;
-      if (kullanici == null) throw Exception('Kullanıcı bilgisi bulunamadı.');
-      final durum = await _deneyServisi.deneyBaslat(ad: ad, urunler: _secilenler, kullanici: kullanici);
-      if (!mounted) return;
-      _bilgi(durum == 'onay_bekliyor' ? '"$ad" yönetici onayına gönderildi.' : '"$ad" başladı.');
-      Navigator.pop(context);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _kaydediliyor = false);
-      _bilgi('Kaydedilemedi: $e');
-    }
-  }
-}
-
-// ---- Alttan açılan ürün seçme listesi ----
-class _UrunSecici extends StatefulWidget {
-  final Set<String> haric; // zaten seçilmiş olanlar listede çıkmasın
-  const _UrunSecici({required this.haric});
-
-  @override
-  State<_UrunSecici> createState() => _UrunSeciciState();
-}
-
-class _UrunSeciciState extends State<_UrunSecici> {
-  late final Stream<List<Urun>> _akis = UrunServisi().urunleriDinle();
-  String _arama = '';
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.75,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(16, 20, 16, MediaQuery.of(context).viewInsets.bottom + 16),
-        child: Column(
-          children: [
-            const Text('İsimle ürün ekle', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
-            TextField(
-              onChanged: (v) => setState(() => _arama = v.toLowerCase().trim()),
-              decoration: InputDecoration(
-                hintText: 'Ürün adı veya formül',
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            Text('${_secilen.length} ürün',
+                textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, color: AppColors.griYazi)),
+            const SizedBox(height: 8),
+            if (bos)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: AppColors.girdiZemin, borderRadius: BorderRadius.circular(16)),
+                child: Text(
+                  _araniyor ? 'Ürün bulunduğunda listeye otomatik eklenecek.' : 'Taradığın ürünler burada görünecek.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12, color: AppColors.griYazi),
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: StreamBuilder<List<Urun>>(
-                stream: _akis,
-                builder: (context, snapshot) {
-                  if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-                  final liste = snapshot.data!
-                      .where((u) =>
-                          !widget.haric.contains(u.id) &&
-                          (u.ad.toLowerCase().contains(_arama) || u.formul.toLowerCase().contains(_arama)))
-                      .toList()
-                    ..sort((a, b) => a.ad.compareTo(b.ad));
-                  if (liste.isEmpty) return const Center(child: Text('Uygun ürün yok.'));
-                  return ListView.builder(
-                    itemCount: liste.length,
-                    itemBuilder: (context, i) {
-                      final u = liste[i];
-                      return Card(
-                        color: Colors.white,
-                        elevation: 0,
-                        child: ListTile(
-                          title: Text(u.ad),
-                          subtitle: Text('${u.konum} · ${u.miktarYaz(u.miktar)}'),
-                          trailing: u.onayGerekli ? const Icon(Icons.lock_outline, size: 18) : null,
-                          onTap: () => Navigator.pop(context, u),
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
+            for (final u in _secilen) _urunSatiri(u),
+            const SizedBox(height: 8),
+            AnaButon('Ürün seçimini tamamla',
+                ikon: Icons.arrow_forward, dokun: bos || _araniyor ? null : _adSor),
+            const SizedBox(height: 8),
+            Text(
+              _araniyor ? 'Ürün envanterde aranıyor...' : (bos ? '' : '${_secilen.length} ürün deneye eklendi.'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, color: AppColors.griYazi),
             ),
           ],
         ),
       ),
     );
   }
-}
 
-// ---- Alttan açılan "Deney adı" sayfası ----
-class _DeneyAdiSayfasi extends StatefulWidget {
-  final bool onayGerekli;
-  const _DeneyAdiSayfasi({required this.onayGerekli});
-
-  @override
-  State<_DeneyAdiSayfasi> createState() => _DeneyAdiSayfasiState();
-}
-
-class _DeneyAdiSayfasiState extends State<_DeneyAdiSayfasi> {
-  final _ad = TextEditingController();
-
-  @override
-  void dispose() {
-    _ad.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 20),
+  // Kütüphaneden gelindiyse o deneyin malzemeleri; eklenenler işaretli
+  Widget _gerekliler(HazirDeney h) {
+    return Kart(
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Text('${h.ad} için gerekenler',
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.koyuYesil)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
             children: [
-              const Expanded(
-                child: Text('Deney adı', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-              ),
-              IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
-            ],
-          ),
-          const Text('Bu ad deney kayıtlarında ve kütüphanede görünecek.',
-              style: TextStyle(fontSize: 12, color: AppColors.griYazi)),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _ad,
-            autofocus: true,
-            decoration: InputDecoration(
-              hintText: 'Örn. Asit–Baz Titrasyonu',
-              filled: true,
-              fillColor: AppColors.arkaPlan,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: AppColors.naneYesili, borderRadius: BorderRadius.circular(12)),
-            child: Row(
-              children: [
-                const Icon(Icons.verified_outlined, size: 18, color: AppColors.koyuYesil),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    widget.onayGerekli
-                        ? 'Devam ettiğinde ürünler kontrol edilir ve yönetici onayına gönderilir.'
-                        : 'Seçtiğin ürünler onay gerektirmiyor, deney hemen başlar.',
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Vazgeç')),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                // Ad boşken buton pasif kalır
-                child: ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: _ad,
-                  builder: (context, deger, _) => FilledButton.icon(
-                    onPressed: deger.text.trim().isEmpty ? null : () => Navigator.pop(context, _ad.text.trim()),
-                    style: FilledButton.styleFrom(backgroundColor: AppColors.koyuYesil),
-                    icon: const Icon(Icons.arrow_forward),
-                    label: Text(widget.onayGerekli ? 'Onaya gönder' : 'Deneyi başlat'),
-                  ),
-                ),
-              ),
+              for (final m in h.malzemeler)
+                _secilen.any((u) => u.id == lab.stoktaBul(m)?.id)
+                    ? Rozet(m.ad, ikon: Icons.check)
+                    : Rozet(m.ad, renk: AppColors.griYazi, zemin: AppColors.girdiZemin),
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _urunSatiri(Urun u) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Kart(
+        ic: const EdgeInsets.fromLTRB(10, 8, 4, 8),
+        child: Row(
+          children: [
+            KimyasalIkonu(u.tehlike),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(u.ad, style: const TextStyle(fontWeight: FontWeight.w500, color: AppColors.koyuYesil)),
+                  Text([if (u.qrKod.isNotEmpty) u.qrKod, u.miktarYaz(u.miktar)].join(' · '),
+                      style: const TextStyle(fontSize: 12, color: AppColors.griYazi)),
+                ],
+              ),
+            ),
+            IconButton(
+              onPressed: () => setState(() => _secilen.remove(u)),
+              tooltip: 'Listeden çıkar',
+              icon: const Icon(Icons.remove_circle_outline, size: 20, color: AppColors.koyuTuruncu),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Deney adı penceresi; tehlikeli ürün yoksa onaya gerek kalmaz
+  Future<void> _adSor() async {
+    final onayLazim = lab.tehlikeliler(_secilen).isNotEmpty;
+    final kontrol = TextEditingController(text: _ad);
+    final ad = await altPencere<String>(
+      context,
+      'Deneye ad ver',
+      (context) => ListenableBuilder(
+        listenable: kontrol,
+        builder: (context, _) {
+          final yazilan = kontrol.text.trim();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Bu ad deney kayıtlarında ve kütüphanede görünecek.',
+                  style: TextStyle(fontSize: 13, color: AppColors.griYazi)),
+              const SizedBox(height: 12),
+              const AlanEtiketi('Deney adı'),
+              const SizedBox(height: 4),
+              TextField(
+                controller: kontrol,
+                autofocus: true,
+                maxLength: 60,
+                textCapitalization: TextCapitalization.words,
+                onSubmitted: (_) {
+                  if (yazilan.isNotEmpty) Navigator.pop(context, yazilan);
+                },
+                decoration: girdiStili('Örn. Asit–Baz Titrasyonu').copyWith(counterText: ''),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: AppColors.naneYesili, borderRadius: BorderRadius.circular(14)),
+                child: Row(
+                  children: [
+                    const Icon(Icons.verified_user_outlined, size: 18, color: AppColors.vurguYesil),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        onayLazim
+                            ? 'Devam ettiğinde ürünler kontrol edilir ve yönetici onayına gönderilir.'
+                            : 'Tehlikeli madde yok, deney hemen başlar.',
+                        style: const TextStyle(fontSize: 12, color: AppColors.griYazi),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.girdiZemin,
+                        foregroundColor: AppColors.koyuYesil,
+                        minimumSize: const Size.fromHeight(50),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      child: const Text('Vazgeç', style: TextStyle(fontSize: 16)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 3,
+                    child: AnaButon(onayLazim ? 'Onaya gönder' : 'Deneyi başlat',
+                        ikon: Icons.arrow_forward,
+                        dokun: yazilan.isEmpty ? null : () => Navigator.pop(context, yazilan)),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    _ad = kontrol.text;
+    if (ad == null || !mounted) return;
+
+    final deney = lab.deneyOlustur(ad, _secilen);
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => deney.durum == DeneyDurumu.onayBekliyor ? YoneticiOnayi(deney) : DeneyBilgileri(deney),
       ),
     );
   }
