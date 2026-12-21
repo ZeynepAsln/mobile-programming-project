@@ -1,8 +1,9 @@
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:lab_app/modeller/kayitlar.dart';
 
-// Giriş, ilk kurulum, çıkış ve kullanıcı ekleme işlemleri
+// Giriş, ilk kurulum, çıkış ve kullanıcı yönetimi
 class KullaniciServisi {
   final _koleksiyon = FirebaseFirestore.instance.collection('kullanicilar');
   final _auth = FirebaseAuth.instance;
@@ -23,16 +24,13 @@ class KullaniciServisi {
     return {'no': belge.id, ...belge.data()};
   }
 
-    // Bir sonraki boş kullanıcı numarası: en büyük numara + 1
-  // (Kullanıcı sayısı az olduğu için hepsini okuyup en büyüğünü buluyoruz; index gerekmez)
-  Future<String> siradakiNo() async {
-    final sorgu = await _koleksiyon.get();
-    var enBuyuk = 10000;
-    for (final belge in sorgu.docs) {
-      final no = int.tryParse(belge.id) ?? 0;
-      if (no > enBuyuk) enBuyuk = no;
-    }
-    return '${enBuyuk + 1}';
+  // Tüm kullanıcıları canlı dinler (numaraya göre sıralı)
+  Stream<List<Kullanici>> kullanicilariDinle() {
+    return _koleksiyon.snapshots().map((s) {
+      final liste = [for (final b in s.docs) Kullanici.fromMap(b.id, b.data())];
+      liste.sort((a, b) => a.no.compareTo(b.no));
+      return liste;
+    });
   }
 
   // Yönetici yeni kullanıcı tanımlar; üretilen geçici kodu döner
@@ -41,7 +39,7 @@ class KullaniciServisi {
     required String ad,
     required String soyad,
     required String rol,
-    required bool ikincilYonetici,
+    required bool ikincilYetki,
   }) async {
     final kod = (100000 + Random.secure().nextInt(900000)).toString(); // 6 haneli
     final belge = _koleksiyon.doc(no);
@@ -56,13 +54,22 @@ class KullaniciServisi {
         'ad': ad,
         'soyad': soyad,
         'rol': rol,
-        'ikincilYonetici': ikincilYonetici,
+        'ikincilYetki': ikincilYetki,
         'geciciKod': kod,
         'hesapAcildi': false,
         'olusturma': FieldValue.serverTimestamp(),
       });
     });
     return kod;
+  }
+
+  // Ad, soyad ve ikincil yetki değişebilir; numara ve rol sabittir
+  Future<void> guncelle(Kullanici k) {
+    return _koleksiyon.doc(k.no).update({
+      'ad': k.ad,
+      'soyad': k.soyad,
+      'ikincilYetki': k.ikincilYetki,
+    });
   }
 
   // İlk kurulum, 1. adım: numara ve geçici kod doğru mu?

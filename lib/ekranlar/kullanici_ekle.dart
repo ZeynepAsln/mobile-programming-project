@@ -28,7 +28,7 @@ class _KullaniciEkleState extends State<KullaniciEkle> {
     super.dispose();
   }
 
-  Future<void> _kaydet() async {
+    Future<void> _kaydet() async {
     if (!_formKey.currentState!.validate()) return;
     final k = Kullanici(
       no: lab.siradakiNo(_rol),
@@ -37,11 +37,14 @@ class _KullaniciEkleState extends State<KullaniciEkle> {
       rol: _rol,
       ikincilYetki: _rol == 'Öğretmen' && _ikincil,
     );
-    final kod = lab.geciciKodUret();
-    lab.kullanicilar.add(k);
-    lab.logEkle('Kullanıcı', '${k.tamAd} (${k.no}) hesabı oluşturuldu.');
-    await geciciKoduGoster(context, k, kod);
-    if (mounted) Navigator.pop(context);
+    try {
+      final kod = await lab.kullaniciEkle(k); // FIRESTORE: gerçek hesap kaydı
+      if (!mounted) return;
+      await geciciKoduGoster(context, k, kod);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) mesajGoster(context, 'Kaydedilemedi: $e');
+    }
   }
 
   @override
