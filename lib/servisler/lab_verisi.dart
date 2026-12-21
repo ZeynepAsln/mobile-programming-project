@@ -220,7 +220,7 @@ class LabVerisi extends ChangeNotifier {
     for (final m in d.malzemeler) {
       final u = malzemeninUrunu(m);
       if (u == null || m.miktar == 0) continue;
-      _kullanilan[u.id] = (_kullanilan[u.id] ?? 0) + m.temelMiktar;
+        _urunServisi.stokDus(u.id, m.temelMiktar);
       logEkle('Stok', '${m.ad}: ${m.miktarYazisi} kullanıldı.');
     }
     d.sureDk ??= d.gecenDakika;
@@ -274,7 +274,7 @@ class LabVerisi extends ChangeNotifier {
 
   void aktifDolabaAl(Urun u) {
     aktarimIstenen.remove(u.id);
-    _aktifeTasinan.add(u.id);
+        _urunServisi.aktifDolabaAl(u.id);
     logEkle('Stok', '${u.ad} aktif dolaba aktarıldı.');
   }
 
