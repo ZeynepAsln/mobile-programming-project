@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:lab_app/renkler.dart';
 import 'package:lab_app/modeller/urun.dart';
+import 'package:lab_app/servisler/lab_verisi.dart';
 import 'package:lab_app/servisler/urun_servisi.dart';
+import 'package:lab_app/ekranlar/etiket_okut.dart';
 
 class UrunEkle extends StatefulWidget {
   const UrunEkle({super.key});
@@ -24,23 +26,26 @@ class _UrunEkleState extends State<UrunEkle> {
   final _konsantrasyon = TextEditingController();
   final _kritik = TextEditingController();
   final _not = TextEditingController();
+  final _kaydirma = ScrollController();
 
   String? _tehlike;
   String _birim = 'mL';
   String? _dolap;
   DateTime? _skt;
   final Set<String> _eslesmeler = {}; // seçilen tehlikeli ürünlerin id'leri
+  String? _etiketKodu; // okutulan boş şişe etiketi
+  bool _reaksiyonAcik = true;
+  bool _digerAcik = true;
   bool _kaydediliyor = false;
 
-  static const _tehlikeSiniflari = [
-    'Oksitleyici', 'Aşındırıcı', 'Yanıcı', 'Toksik', 'Çevreye zararlı', 'Tehlikesiz',
-  ];
+  static const _acilirOk = Icon(Icons.expand_more, size: 20, color: AppColors.griYazi);
 
   @override
   void dispose() {
     for (final k in [_ad, _miktar, _sktYazi, _formul, _cas, _konsantrasyon, _kritik, _not]) {
       k.dispose();
     }
+    _kaydirma.dispose();
     super.dispose();
   }
 
@@ -49,46 +54,110 @@ class _UrunEkleState extends State<UrunEkle> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: AppColors.arkaPlan,
-        title: const Text('Ürün Ekle'),
+        scrolledUnderElevation: 0,
+        toolbarHeight: 84,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Ürün Ekle',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600, color: AppColors.koyuYesil)),
+            SizedBox(height: 2),
+            Text('Boş şişe etiketini okut', style: TextStyle(fontSize: 13, color: AppColors.griYazi)),
+          ],
+        ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: IconButton.filled(
-              style: IconButton.styleFrom(backgroundColor: AppColors.turuncu),
-              tooltip: 'QR/NFC',
-              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('QR/NFC okuma, Deney Ekle adımında eklenecek.')),
-              ),
-              icon: const Icon(Icons.qr_code_scanner),
-            ),
-          ),
+          Padding(padding: const EdgeInsets.only(right: 16), child: _etiketButonu()),
         ],
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            const Text('Boş şişe etiketini okut', style: TextStyle(color: AppColors.griYazi)),
-            const SizedBox(height: 12),
-            _kart(_temelBilgiler()),
-            const SizedBox(height: 12),
-            _kart(_reaksiyonBolumu(), dolgu: 0),
-            const SizedBox(height: 12),
-            _kart(_digerBilgiler(), dolgu: 0),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: _kaydediliyor ? null : _kaydet,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.koyuYesil,
-                padding: const EdgeInsets.symmetric(vertical: 16),
+        // ListView değil: ListView ekran dışındaki alanları düşürür ve doğrulama onları atlar
+        child: SingleChildScrollView(
+          controller: _kaydirma,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _kart(_temelBilgiler()),
+              const SizedBox(height: 12),
+              _kart(_reaksiyonBolumu(), dolgu: 0),
+              const SizedBox(height: 12),
+              _kart(_digerBilgiler(), dolgu: 0),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: _kaydediliyor ? null : _kaydet,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.koyuYesil,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                ),
+                icon: const Icon(Icons.check),
+                label: Text(_kaydediliyor ? 'Kaydediliyor...' : 'Ürünü kaydet'),
               ),
-              icon: const Icon(Icons.check),
-              label: Text(_kaydediliyor ? 'Kaydediliyor...' : 'Ürünü kaydet'),
-            ),
-            const SizedBox(height: 24),
-          ],
+              const SizedBox(height: 24),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  // Sağ üstteki yuvarlak turuncu QR/NFC butonu
+  Widget _etiketButonu() {
+    return Material(
+      color: AppColors.turuncu,
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: _etiketOkut,
+        child: const SizedBox(
+          width: 68,
+          height: 68,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.qr_code_2, size: 24, color: AppColors.koyuYesil),
+              SizedBox(height: 2),
+              Text('QR/NFC',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.koyuYesil)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Etiket okutma sayfasını açar, dönen kodu formda gösterir
+  Future<void> _etiketOkut() async {
+    final kod = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const EtiketOkut()),
+    );
+    if (kod != null && mounted) setState(() => _etiketKodu = kod);
+  }
+
+  // "Bağlı şişe kodu": etiket okutulmadıysa "Etiket bekleniyor", okutulduysa kodun kendisi
+  Widget _etiketSatiri() {
+    final bagli = _etiketKodu != null;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      decoration: BoxDecoration(
+        color: bagli ? AppColors.naneYesili : AppColors.girdiZemin,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Text('Bağlı şişe kodu', style: TextStyle(fontSize: 13, color: AppColors.griYazi)),
+          ),
+          if (bagli) ...[
+            const Icon(Icons.check_circle_outline, size: 16, color: AppColors.vurguYesil),
+            const SizedBox(width: 4),
+          ],
+          Text(_etiketKodu ?? 'Etiket bekleniyor',
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.vurguYesil)),
+        ],
       ),
     );
   }
@@ -98,19 +167,7 @@ class _UrunEkleState extends State<UrunEkle> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: AppColors.arkaPlan, borderRadius: BorderRadius.circular(12)),
-          child: const Row(
-            children: [
-              Expanded(
-                child: Text('Bağlı şişe kodu', style: TextStyle(fontSize: 13, color: AppColors.griYazi)),
-              ),
-              Text('Etiket bekleniyor',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.koyuYesil)),
-            ],
-          ),
-        ),
+        _etiketSatiri(),
         const SizedBox(height: 16),
         _alan(
           'Ürün adı',
@@ -130,9 +187,10 @@ class _UrunEkleState extends State<UrunEkle> {
                 DropdownButtonFormField<String>(
                   initialValue: _tehlike,
                   isExpanded: true,
+                  icon: _acilirOk,
                   decoration: _girdi('Seç'),
                   items: [
-                    for (final t in _tehlikeSiniflari) DropdownMenuItem(value: t, child: Text(t)),
+                    for (final t in tehlikeSiniflari) DropdownMenuItem(value: t, child: Text(t)),
                   ],
                   onChanged: (v) => setState(() => _tehlike = v),
                   validator: (v) => v == null ? 'Zorunlu' : null,
@@ -157,24 +215,12 @@ class _UrunEkleState extends State<UrunEkle> {
                       child: TextFormField(
                         controller: _miktar,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: _girdi('0'),
+                        decoration: _girdi('0').copyWith(errorStyle: const TextStyle(fontSize: 11)),
                         validator: _sayiZorunlu,
                       ),
                     ),
                     const SizedBox(width: 6),
-                    SizedBox(
-                      width: 72,
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _birim,
-                        isExpanded: true,
-                        decoration: _girdi(''),
-                        items: const [
-                          DropdownMenuItem(value: 'mL', child: Text('mL')),
-                          DropdownMenuItem(value: 'g', child: Text('g')),
-                        ],
-                        onChanged: (v) => setState(() => _birim = v ?? 'mL'),
-                      ),
-                    ),
+                    _birimSecici(),
                   ],
                 ),
               ),
@@ -186,6 +232,7 @@ class _UrunEkleState extends State<UrunEkle> {
                 DropdownButtonFormField<String>(
                   initialValue: _dolap,
                   isExpanded: true,
+                  icon: _acilirOk,
                   decoration: _girdi('Seç'),
                   items: const [
                     DropdownMenuItem(value: 'Aktif Dolap', child: Text('Aktif Dolap')),
@@ -202,12 +249,43 @@ class _UrunEkleState extends State<UrunEkle> {
     );
   }
 
+  // mL / g seçimi. Dar yere sığması için form alanı yerine sade açılır menü
+  Widget _birimSecici() {
+    return Container(
+      width: 66,
+      height: 52,
+      padding: const EdgeInsets.only(left: 10, right: 6),
+      decoration: BoxDecoration(
+        border: Border.all(color: AppColors.kenar),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: _birim,
+          focusColor: Colors.transparent,
+          isExpanded: true,
+          icon: const Icon(Icons.expand_more, size: 18, color: AppColors.griYazi),
+          style: const TextStyle(fontSize: 15, color: AppColors.koyuYesil),
+          items: const [
+            DropdownMenuItem(value: 'mL', child: Text('mL')),
+            DropdownMenuItem(value: 'g', child: Text('g')),
+          ],
+          onChanged: (v) => setState(() => _birim = v ?? 'mL'),
+        ),
+      ),
+    );
+  }
+
   // Dokununca takvim açılan SKT alanı
   Widget _sktAlani() {
     return TextFormField(
       controller: _sktYazi,
       readOnly: true,
-      decoration: _girdi('gg.aa.yyyy', sonEk: const Icon(Icons.calendar_today_outlined, size: 18)),
+      style: const TextStyle(fontSize: 14),
+      decoration: _girdi('gg.aa.yyyy', sonEk: const Icon(Icons.calendar_today_outlined, size: 18)).copyWith(
+        hintStyle: const TextStyle(fontSize: 14, color: AppColors.griYazi),
+        suffixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 50),
+      ),
       validator: (_) => _skt == null ? 'Zorunlu' : null,
       onTap: () async {
         final secilen = await showDatePicker(
@@ -231,72 +309,150 @@ class _UrunEkleState extends State<UrunEkle> {
   // Envanterdeki ürünlerden tehlikeli birleşimleri seçme
   Widget _reaksiyonBolumu() {
     return ExpansionTile(
+      initiallyExpanded: true,
+      onExpansionChanged: (acik) => setState(() => _reaksiyonAcik = acik),
       shape: const Border(),
       collapsedShape: const Border(),
-      leading: const Icon(Icons.warning_amber_rounded, color: AppColors.koyuYesil),
-      title: Text(
-        'Tehlikeli reaksiyon birleşimleri (${_eslesmeler.length})',
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.koyuYesil),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+      leading: const Icon(Icons.warning_amber_rounded, color: AppColors.vurguYesil),
+      title: _bolumBasligi('Tehlikeli reaksiyon birleşimleri'),
+      subtitle: _bolumAciklamasi('Bu ürünle birlikte tehlike oluşturanları seç'),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_eslesmeler.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(color: AppColors.naneYesili, borderRadius: BorderRadius.circular(12)),
+              child: Text('${_eslesmeler.length}',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.vurguYesil)),
+            ),
+          const SizedBox(width: 6),
+          _okIkonu(_reaksiyonAcik),
+        ],
       ),
-      subtitle: const Text('Bu ürünle birlikte tehlike oluşturanları seç', style: TextStyle(fontSize: 12)),
-      childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
       children: [
+        const Divider(height: 1, color: AppColors.kenar),
+        const SizedBox(height: 12),
+        _bilgiNotu(Icons.info_outline,
+            'Seçimler kimyasal türüne uygulanır; aynı ürünün diğer şişeleri de bu kuralı kullanır.'),
+        const SizedBox(height: 12),
         StreamBuilder<List<Urun>>(
           stream: _mevcutUrunler,
           builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return const Padding(
+                padding: EdgeInsets.all(12),
+                child: Text('Ürünler yüklenemedi.', style: TextStyle(color: AppColors.griYazi)),
+              );
+            }
             if (!snapshot.hasData) {
               return const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator());
             }
-            final urunler = snapshot.data!..sort((a, b) => a.ad.compareTo(b.ad));
+            final urunler = [...snapshot.data!]..sort((a, b) => a.ad.compareTo(b.ad));
+            if (urunler.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.all(12),
+                child: Text('Envanterde henüz ürün yok.', style: TextStyle(color: AppColors.griYazi)),
+              );
+            }
+            // İki sütunlu liste
             return Column(
               children: [
-                for (final u in urunler)
-                  CheckboxListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    activeColor: AppColors.turuncu,
-                    value: _eslesmeler.contains(u.id),
-                    onChanged: (secili) => setState(() {
-                      if (secili == true) {
-                        _eslesmeler.add(u.id);
-                      } else {
-                        _eslesmeler.remove(u.id);
-                      }
-                    }),
-                    title: Text(u.ad),
-                    subtitle: Text(u.formul),
-                  ),
-                const SizedBox(height: 8),
-                const Row(
-                  children: [
-                    Icon(Icons.verified_user_outlined, size: 16, color: AppColors.griYazi),
-                    SizedBox(width: 6),
-                    Expanded(
-                      child: Text('Seçili eşleşmeler deney sırasında yönetici onayını tetikler.',
-                          style: TextStyle(fontSize: 12, color: AppColors.griYazi)),
+                for (var i = 0; i < urunler.length; i += 2)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: _eslesmeKutusu(urunler[i])),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: i + 1 < urunler.length ? _eslesmeKutusu(urunler[i + 1]) : const SizedBox(),
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
+                  ),
               ],
             );
           },
         ),
+        const SizedBox(height: 6),
+        _bilgiNotu(Icons.verified_user_outlined, 'Seçili eşleşmeler deney sırasında yönetici onayını tetikler.'),
       ],
+    );
+  }
+
+  // Seçilebilir tek ürün kutusu; kutunun her yerine dokunulabilir
+  Widget _eslesmeKutusu(Urun u) {
+    final secili = _eslesmeler.contains(u.id);
+    void degistir() => setState(() => secili ? _eslesmeler.remove(u.id) : _eslesmeler.add(u.id));
+
+    return Material(
+      color: AppColors.girdiZemin,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: degistir,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: Checkbox(
+                  value: secili,
+                  onChanged: (_) => degistir(),
+                  activeColor: AppColors.turuncu,
+                  checkColor: AppColors.koyuYesil,
+                  fillColor: secili ? null : const WidgetStatePropertyAll(Colors.white),
+                  side: const BorderSide(color: AppColors.kenar),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(u.ad,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.koyuYesil)),
+                    if (u.formul.isNotEmpty)
+                      Text(u.formul, style: const TextStyle(fontSize: 11, color: AppColors.griYazi)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
   // Formül, CAS, konsantrasyon, kritik stok, not (isteğe bağlı)
   Widget _digerBilgiler() {
     return ExpansionTile(
+      initiallyExpanded: true,
+      onExpansionChanged: (acik) => setState(() => _digerAcik = acik),
       shape: const Border(),
       collapsedShape: const Border(),
-      leading: const Icon(Icons.notes, color: AppColors.koyuYesil),
-      title: const Text('Diğer ürün bilgileri',
-          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.koyuYesil)),
-      subtitle: const Text('Formül, CAS, saflık, kritik stok ve not', style: TextStyle(fontSize: 12)),
-      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+      leading: const Icon(Icons.playlist_add, color: AppColors.vurguYesil),
+      title: _bolumBasligi('Diğer ürün bilgileri'),
+      subtitle: _bolumAciklamasi('Formül, saflık, kritik stok ve not'),
+      trailing: _okIkonu(_digerAcik),
+      childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
       children: [
+        const Divider(height: 1, color: AppColors.kenar),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(child: _alan('Formül', TextFormField(controller: _formul, decoration: _girdi('Örn. H₂O₂')))),
@@ -332,7 +488,14 @@ class _UrunEkleState extends State<UrunEkle> {
 
   // Kaydet: formu kontrol et, Urun oluştur, Firestore'a yaz
   Future<void> _kaydet() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      // Zorunlu alanlar en üstteki kartta: oraya dön ki hatalar görünsün
+      _kaydirma.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Zorunlu alanları doldur.')));
+      return;
+    }
 
     setState(() => _kaydediliyor = true);
     final miktar = double.parse(_miktar.text.replaceAll(',', '.'));
@@ -340,7 +503,7 @@ class _UrunEkleState extends State<UrunEkle> {
       ad: _ad.text.trim(),
       formul: _formul.text.trim(),
       casNo: _cas.text.trim(),
-      qrKod: '',
+      qrKod: '', // okutma henüz sahte olduğu için örnek kod veritabanına yazılmıyor
       konsantrasyon: _konsantrasyon.text.trim(),
       konum: _dolap!,
       miktar: miktar,
@@ -356,6 +519,7 @@ class _UrunEkleState extends State<UrunEkle> {
 
     try {
       await _servis.urunEkle(yeni);
+      lab.logEkle('Ürün', '${yeni.ad} envantere eklendi.');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${yeni.ad} envantere eklendi')));
       Navigator.pop(context); // Envanter'e geri dön
@@ -388,13 +552,39 @@ class _UrunEkleState extends State<UrunEkle> {
     );
   }
 
+  Widget _bolumBasligi(String yazi) {
+    return Text(yazi,
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.koyuYesil));
+  }
+
+  Widget _bolumAciklamasi(String yazi) {
+    return Text(yazi, style: const TextStyle(fontSize: 12, color: AppColors.griYazi));
+  }
+
+  Widget _okIkonu(bool acik) {
+    return Icon(acik ? Icons.expand_less : Icons.expand_more, size: 20, color: AppColors.griYazi);
+  }
+
+  // Turuncu simgeli küçük açıklama satırı
+  Widget _bilgiNotu(IconData ikon, String yazi) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(ikon, size: 16, color: AppColors.turuncu),
+        const SizedBox(width: 6),
+        Expanded(child: Text(yazi, style: const TextStyle(fontSize: 12, color: AppColors.griYazi))),
+      ],
+    );
+  }
+
   InputDecoration _girdi(String ipucu, {Widget? sonEk}) {
     final kenar = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: Colors.grey.shade300),
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppColors.kenar),
     );
     return InputDecoration(
       hintText: ipucu,
+      hintStyle: const TextStyle(color: AppColors.griYazi),
       suffixIcon: sonEk,
       isDense: true,
       filled: true,
@@ -402,6 +592,7 @@ class _UrunEkleState extends State<UrunEkle> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       border: kenar,
       enabledBorder: kenar,
+      focusedBorder: kenar.copyWith(borderSide: const BorderSide(color: AppColors.vurguYesil, width: 1.5)),
     );
   }
 

@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:lab_app/renkler.dart';
 import 'package:lab_app/servisler/kullanici_servisi.dart';
 import 'package:lab_app/ekranlar/ilk_kurulum.dart';
+import 'package:lab_app/main.dart';
+import 'package:lab_app/parcalar/alt_menu.dart';
 
 class GirisEkrani extends StatefulWidget {
   const GirisEkrani({super.key});
@@ -27,6 +30,15 @@ class _GirisEkraniState extends State<GirisEkrani> {
   }
 
   Future<void> _girisYap() async {
+    // GEÇİCİ: geliştirirken iki alan da boşsa giriş yapmadan ana sayfayı aç.
+    // Yalnızca debug modda çalışır. Giriş tamamlanınca bu bloğu sil.
+    if (kDebugMode && _no.text.trim().isEmpty && _sifre.text.isEmpty) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(settings: const RouteSettings(name: anaRota), builder: (_) => const AnaIskelet()),
+      );
+      return;
+    }
     if (_no.text.trim().isEmpty || _sifre.text.isEmpty) {
       setState(() => _hata = 'Kullanıcı numarası ve şifre gerekli.');
       return;
@@ -48,19 +60,14 @@ class _GirisEkraniState extends State<GirisEkrani> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.naneYesili,
+      backgroundColor: AppColors.girisZemin,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
             labyBaslik(),
             const SizedBox(height: 48),
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFFAF2),
-                borderRadius: BorderRadius.circular(24),
-              ),
+            girisKarti(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -83,16 +90,13 @@ class _GirisEkraniState extends State<GirisEkrani> {
                     controller: _sifre,
                     obscureText: _sifreGizli,
                     decoration: kutuStili('Şifreni gir', Icons.lock_outline).copyWith(
-                      suffixIcon: IconButton(
-                        onPressed: () => setState(() => _sifreGizli = !_sifreGizli),
-                        icon: Icon(_sifreGizli ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                      ),
+                      suffixIcon: gozButonu(_sifreGizli, () => setState(() => _sifreGizli = !_sifreGizli)),
                     ),
                   ),
                   if (_hata != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
-                      child: Text(_hata!, style: const TextStyle(color: Colors.red)),
+                      child: Text(_hata!, style: const TextStyle(color: AppColors.uyari)),
                     ),
                   const SizedBox(height: 20),
                   SizedBox(
@@ -102,7 +106,8 @@ class _GirisEkraniState extends State<GirisEkrani> {
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.koyuYesil,
                         padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
                       ),
                       child: _yukleniyor
                           ? const SizedBox(
@@ -116,14 +121,26 @@ class _GirisEkraniState extends State<GirisEkrani> {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 28),
             Center(
               child: TextButton(
                 onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const IlkKurulum()),
                 ),
-                child: const Text('İlk kez mi giriyorsun? Geçici kodla hesabını aç'),
+                style: TextButton.styleFrom(foregroundColor: AppColors.koyuYesil),
+                child: const Text.rich(
+                  TextSpan(
+                    text: 'İlk kez mi giriyorsun? ',
+                    children: [
+                      TextSpan(
+                        text: 'Geçici kodla hesabını aç',
+                        style: TextStyle(fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
+                      ),
+                    ],
+                  ),
+                  textAlign: TextAlign.center,
+                ),
               ),
             ),
           ],
@@ -143,7 +160,7 @@ Widget labyBaslik({String? sagYazi}) {
         width: 36,
         height: 36,
         decoration: const BoxDecoration(color: AppColors.turuncu, shape: BoxShape.circle),
-        child: const Icon(Icons.science_outlined, color: Colors.white, size: 20),
+        child: const Icon(Icons.science_outlined, color: AppColors.koyuYesil, size: 20),
       ),
       const SizedBox(width: 10),
       const Text('Laby', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: AppColors.koyuYesil)),
@@ -151,25 +168,68 @@ Widget labyBaslik({String? sagYazi}) {
       if (sagYazi != null)
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+          decoration: BoxDecoration(color: AppColors.krem, borderRadius: BorderRadius.circular(20)),
           child: Text(sagYazi, style: const TextStyle(fontSize: 12, color: AppColors.griYazi)),
         ),
     ],
   );
 }
 
+// Figma'daki hafif eğik, bantla tutturulmuş krem kart
+Widget girisKarti({required Widget child}) {
+  return Transform.rotate(
+    angle: -0.018, // yaklaşık 1 derece sola
+    child: Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.topCenter,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+          decoration: BoxDecoration(
+            color: AppColors.krem,
+            borderRadius: BorderRadius.circular(24),
+            // Kartın altından görünen şeftali katman
+            boxShadow: const [BoxShadow(color: Color(0xFFEFC2AC), offset: Offset(0, 6))],
+          ),
+          child: child,
+        ),
+        Positioned(
+          top: -9,
+          child: Transform.rotate(
+            angle: 0.018, // bant düz dursun
+            child: Container(width: 76, height: 18, color: AppColors.bant),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+// Şifre alanlarındaki göster/gizle butonu
+Widget gozButonu(bool gizli, VoidCallback dokun) {
+  return IconButton(
+    onPressed: dokun,
+    tooltip: gizli ? 'Şifreyi göster' : 'Şifreyi gizle',
+    icon: Icon(gizli ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+        size: 20, color: AppColors.griYazi),
+  );
+}
+
 InputDecoration kutuStili(String ipucu, IconData ikon) {
   final kenar = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(14),
-    borderSide: BorderSide(color: Colors.grey.shade300),
+    borderRadius: BorderRadius.circular(16),
+    borderSide: const BorderSide(color: Color(0xFFE6E0D5)),
   );
   return InputDecoration(
     hintText: ipucu,
-    prefixIcon: Icon(ikon, size: 20),
+    hintStyle: const TextStyle(color: AppColors.griYazi),
+    prefixIcon: Icon(ikon, size: 20, color: AppColors.griYazi),
     filled: true,
-    fillColor: Colors.white,
+    fillColor: const Color(0xFFFFFEFA),
     border: kenar,
     enabledBorder: kenar,
+    focusedBorder: kenar.copyWith(borderSide: const BorderSide(color: AppColors.vurguYesil, width: 1.5)),
   );
 }
 
