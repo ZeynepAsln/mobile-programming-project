@@ -8,19 +8,21 @@ import 'package:lab_app/modeller/kayitlar.dart';
 import 'package:lab_app/modeller/urun.dart';
 import 'package:lab_app/servisler/kullanici_servisi.dart';
 import 'package:lab_app/servisler/urun_servisi.dart';
+import 'package:lab_app/servisler/deney_servisi.dart';
 
 // Bütün ekranların ortak verisi. Ekranlar ListenableBuilder(listenable: lab) ile dinler.
 //
-// Ürünler ve giriş yapan kişi Firestore'dan okunur. Deneyler, kullanıcılar, loglar, notlar
+// Ürünler, deneyler ve giriş yapan kişi Firestore'dan okunur. Kullanıcılar, loglar, notlar
 // ve planlar şimdilik telefonun belleğindeki örnek veridir; uygulama kapanınca sıfırlanır.
-// Stok ve dolap değişiklikleri de Firestore'a yazılmaz, yalnızca burada tutulur.
 final lab = LabVerisi();
 
 class LabVerisi extends ChangeNotifier {
   static const onaySuresi = Duration(seconds: 60);
 
   late final _urunServisi = UrunServisi();
+  late final _deneyServisi = DeneyServisi();
   StreamSubscription<List<Urun>>? _urunDinleyici;
+  StreamSubscription<List<Deney>>? _deneyDinleyici;
 
   // ---- Giriş yapan kişi ----
   Map<String, dynamic>? kisi;
@@ -87,6 +89,14 @@ class LabVerisi extends ChangeNotifier {
         notifyListeners();
       },
     );
+
+    // FIRESTORE: deneyler canlı dinlenir; biri onaya gönderince ya da onaylayınca herkeste güncellenir
+    _deneyDinleyici?.cancel();
+    _deneyDinleyici = _deneyServisi.deneyleriDinle().listen((liste) {
+      deneyler = liste;
+      notifyListeners();
+    });
+
     _kisiyiGetir();
   }
 
@@ -148,6 +158,8 @@ class LabVerisi extends ChangeNotifier {
     final tehlikeli = tehlikeliler(secilen);
     final onayLazim = tehlikeli.isNotEmpty;
     final deney = Deney(
+      id: _deneyServisi.yeniId(), // FIRESTORE: belge id'si önceden alınır
+      baslatanUid: '${kisi?['uid'] ?? ''}',
       ad: ad,
       ogretmen: tamAd,
       malzemeler: [for (final u in secilen) DeneyMalzemesi.urunden(u)],
@@ -157,6 +169,7 @@ class LabVerisi extends ChangeNotifier {
       sonKarar: onayLazim ? DateTime.now().add(onaySuresi) : null,
     );
     deneyler.insert(0, deney);
+    _deneyServisi.kaydet(deney); // FIRESTORE: yeni deney yazılır
     if (onayLazim) {
       Timer(onaySuresi, () => _ikincilYetkiliyeAktar(deney));
       logEkle('Onay', '"$ad" yönetici onayına gönderildi.');
@@ -168,7 +181,10 @@ class LabVerisi extends ChangeNotifier {
 
   void _ikincilYetkiliyeAktar(Deney d) {
     if (!bekleyenler.contains(d)) return; // karar verilmiş
-    d.aktarildi = true;
+    // Firestore'dan gelen güncel nesneyi işaretle
+    for (final x in bekleyenler.where((x) => x == d)) {
+      x.aktarildi = true;
+    }
     logEkle('Onay', '"${d.ad}" için 60 saniyede karar verilmedi, ikincil yetkiliye aktarıldı.',
         kullanici: 'Sistem');
   }
@@ -182,14 +198,17 @@ class LabVerisi extends ChangeNotifier {
     if (!bekleyenler.contains(d)) return; // ilk karar geçerlidir
     if (onaylandi) {
       d.durum = DeneyDurumu.aktif;
+      _deneyServisi.kaydet(d); // FIRESTORE: deney aktif olur
     } else {
       deneyler.remove(d);
+      _deneyServisi.sil(d); // FIRESTORE: reddedilen deney silinir
     }
     logEkle('Onay', '"${d.ad}" ${onaylandi ? 'onaylandı' : 'reddedildi'}.');
   }
 
   void talebiGeriCek(Deney d) {
     deneyler.remove(d);
+    _deneyServisi.sil(d); // FIRESTORE: geri çekilen talep silinir
     logEkle('Onay', '"${d.ad}" onay talebi geri çekildi.');
   }
 
@@ -220,12 +239,13 @@ class LabVerisi extends ChangeNotifier {
     for (final m in d.malzemeler) {
       final u = malzemeninUrunu(m);
       if (u == null || m.miktar == 0) continue;
-        _urunServisi.stokDus(u.id, m.temelMiktar);
+      _urunServisi.stokDus(u.id, m.temelMiktar); // FIRESTORE: stoktan düşer
       logEkle('Stok', '${m.ad}: ${m.miktarYazisi} kullanıldı.');
     }
     d.sureDk ??= d.gecenDakika;
     d.bitis = DateTime.now();
     d.durum = DeneyDurumu.tamamlandi;
+    if (d.id.isNotEmpty) _deneyServisi.kaydet(d); // FIRESTORE: sonuç, puan, süre, not kaydedilir
 
     // Puan, kütüphanedeki aynı deneyin ortalamasına katılır
     final hazir = hazirBul(d.ad);
@@ -274,7 +294,7 @@ class LabVerisi extends ChangeNotifier {
 
   void aktifDolabaAl(Urun u) {
     aktarimIstenen.remove(u.id);
-        _urunServisi.aktifDolabaAl(u.id);
+    _urunServisi.aktifDolabaAl(u.id); // FIRESTORE: ürün aktif dolaba taşınır
     logEkle('Stok', '${u.ad} aktif dolaba aktarıldı.');
   }
 
@@ -307,6 +327,7 @@ class LabVerisi extends ChangeNotifier {
   }
 
   // ---- Figma'daki örnekler ----
+  // (Deneyler artık Firestore'dan geliyor; aşağıdaki örnek deneyler ilk dinleme gelene kadar görünür)
 
   void _ornekVerileriKur() {
     final simdi = DateTime.now();
