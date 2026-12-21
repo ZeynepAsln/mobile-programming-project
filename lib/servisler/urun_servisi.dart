@@ -26,6 +26,15 @@ class UrunServisi {
     }
     await batch.commit();
   }
+  // Deney bitince kullanılan miktarı stoktan düşer
+  Future<void> stokDus(String urunId, double miktar) {
+    return _koleksiyon.doc(urunId).update({'miktar': FieldValue.increment(-miktar)});
+  }
+
+  // Depodaki ürünü aktif dolaba alır, artık yönetici aktarımı gerekmez
+  Future<void> aktifDolabaAl(String urunId) {
+    return _koleksiyon.doc(urunId).update({'konum': 'Aktif Dolap', 'onayGerekli': false});
+  }
 
   // Boş veritabanına Figma'daki örnek ürünleri ekler (bir kez kullanılır)
   Future<void> ornekUrunleriEkle() async {
