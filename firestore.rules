@@ -1,0 +1,59 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- Yardımcılar ----
+    function girisli() { return request.auth != null; }
+    // Giriş e-postası 10001@laby.app -> kullanıcı numarası 10001
+    function no() { return request.auth.token.email.split('@')[0]; }
+    // Giriş yapan kişinin kullanicilar kaydı (rol, ikincil yetki)
+    function ben() { return get(/databases/$(database)/documents/kullanicilar/$(no())).data; }
+    function yonetici() { return girisli() && ben().rol == 'Yönetici'; }
+    function ikincil() { return girisli() && ben().get('ikincilYetki', false) == true; }
+    function sahibi() { return girisli() && resource.data.baslatanUid == request.auth.uid; }
+    // Süre dolmuş bekleyen deneye, sahibi olmayan ikincil yetkili karar verebilir
+    function ikincilKarar() {
+      return ikincil() && !sahibi()
+        && resource.data.durum == 'onayBekliyor'
+        && request.time > resource.data.sonKarar;
+    }
+
+    // ---- Kullanıcılar ----
+    match /kullanicilar/{kno} {
+      // İlk girişte geçici kodu kontrol etmek için giriş yapmadan okunabilir (raporda belirtilen bilinen zayıflık)
+      allow get: if true;
+      allow list: if girisli();
+      allow create, delete: if yonetici();
+      // Kişi kendi kaydında sadece hesap açma alanlarını değiştirebilir
+      allow update: if yonetici()
+        || (girisli() && no() == kno
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hesapAcildi', 'uid', 'geciciKod']));
+    }
+
+    // ---- Ürünler ----
+    match /urunler/{id} {
+      allow read: if girisli();
+      allow create, delete: if yonetici();
+      // Yönetici her şeyi; öğretmen sadece deney bitince stoğu azaltabilir
+      allow update: if yonetici()
+        || (girisli()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['miktar'])
+            && request.resource.data.miktar < resource.data.miktar);
+    }
+
+    // ---- Deneyler ----
+    match /deneyler/{id} {
+      allow read: if girisli();
+      // Herkes sadece kendi adına deney açabilir
+      allow create: if girisli() && request.resource.data.baslatanUid == request.auth.uid;
+      // Onay: yönetici ya da süre dolunca ikincil yetkili. Sahibi sadece devam eden deneyini bitirebilir.
+      allow update: if yonetici() || ikincilKarar()
+        || (sahibi() && resource.data.durum == 'aktif');
+      // Ret: yönetici ya da ikincil yetkili. Sahibi bekleyen talebini geri çekebilir.
+      allow delete: if yonetici() || ikincilKarar()
+        || (sahibi() && resource.data.durum == 'onayBekliyor');
+    }
+
+    // Yukarıda olmayan her koleksiyon kapalı
+  }
+}

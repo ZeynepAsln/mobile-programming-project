@@ -23,6 +23,8 @@ class LabVerisi extends ChangeNotifier {
   late final _deneyServisi = DeneyServisi();
   StreamSubscription<List<Urun>>? _urunDinleyici;
   StreamSubscription<List<Deney>>? _deneyDinleyici;
+  late final _kullaniciServisi = KullaniciServisi();
+  StreamSubscription<List<Kullanici>>? _kullaniciDinleyici;
 
   // ---- Giriş yapan kişi ----
   Map<String, dynamic>? kisi;
@@ -95,7 +97,14 @@ class LabVerisi extends ChangeNotifier {
     _deneyDinleyici = _deneyServisi.deneyleriDinle().listen((liste) {
       deneyler = liste;
       notifyListeners();
+          // FIRESTORE: kullanıcı listesi canlı dinlenir
+    _kullaniciDinleyici?.cancel();
+    _kullaniciDinleyici = _kullaniciServisi.kullanicilariDinle().listen((liste) {
+      kullanicilar = liste;
+      notifyListeners();
     });
+    });
+
 
     _kisiyiGetir();
   }
@@ -106,7 +115,6 @@ class LabVerisi extends ChangeNotifier {
     } catch (_) {
       // Okunamazsa kişi bilgisi boş kalır
     }
-    kisi ??= kDebugMode ? ornekKullanici : null;
     kisiYukleniyor = false;
     notifyListeners();
   }
@@ -298,18 +306,34 @@ class LabVerisi extends ChangeNotifier {
     logEkle('Stok', '${u.ad} aktif dolaba aktarıldı.');
   }
 
-  // ---- Kullanıcılar ----
-
-  // M10001, M10002... / T11001, T11002...
+  
+    // 10001, 10002... (giriş e-postası bu numaradan üretilir)
   String siradakiNo(String rol) {
-    final harf = rol == 'Yönetici' ? 'M' : 'T';
-    var enBuyuk = rol == 'Yönetici' ? 10000 : 11000;
-    for (final k in kullanicilar.where((k) => k.no.startsWith(harf))) {
-      enBuyuk = max(enBuyuk, int.parse(k.no.substring(1)));
+    var enBuyuk = 10000;
+    for (final k in kullanicilar) {
+      enBuyuk = max(enBuyuk, int.tryParse(k.no) ?? 0);
     }
-    return '$harf${enBuyuk + 1}';
+    return '${enBuyuk + 1}';
   }
 
+  // FIRESTORE: yeni kullanıcıyı kaydeder, geçici kodu döner
+  Future<String> kullaniciEkle(Kullanici k) async {
+    final kod = await _kullaniciServisi.kullaniciEkle(
+      no: k.no,
+      ad: k.ad,
+      soyad: k.soyad,
+      rol: k.rol,
+      ikincilYetki: k.ikincilYetki,
+    );
+    logEkle('Kullanıcı', '${k.tamAd} (${k.no}) hesabı oluşturuldu.');
+    return kod;
+  }
+
+  // FIRESTORE: ad, soyad, ikincil yetki güncellenir
+  void kullaniciGuncelle(Kullanici k) {
+    _kullaniciServisi.guncelle(k);
+    logEkle('Kullanıcı', '${k.tamAd} (${k.no}) güncellendi.');
+  }
   String geciciKodUret() => '${100000 + Random.secure().nextInt(900000)}';
 
   // ---- QR etiketleri ----

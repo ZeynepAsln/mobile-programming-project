@@ -152,21 +152,13 @@ class _DuzenleState extends State<_Duzenle> {
     k.ad = _ad.text.trim();
     k.soyad = _soyad.text.trim();
     k.ikincilYetki = _ikincil;
-    lab.logEkle('Kullanıcı', '${k.tamAd} (${k.no}) güncellendi.');
+        lab.kullaniciGuncelle(k); // FIRESTORE
     mesajGoster(context, '${k.tamAd} güncellendi.');
   }
 
-  Future<void> _sifreyiYenile() async {
-    final evet = await onayIste(
-      context,
-      baslik: 'Şifre yenilensin mi?',
-      metin: '${k.tamAd} için yeni bir geçici kod üretilir. Sonraki girişte kendi şifresini yeniden belirler.',
-      evet: 'Yenile',
-    );
-    if (!evet || !mounted) return;
-    final kod = lab.geciciKodUret();
-    lab.logEkle('Kullanıcı', '${k.tamAd} (${k.no}) için şifre yenilendi.');
-    await geciciKoduGoster(context, k, kod);
+    Future<void> _sifreyiYenile() async {
+    // Başka birinin şifresini sıfırlamak sunucu tarafında (Cloud Functions, ücretli plan) yapılabilir.
+    mesajGoster(context, 'Şifre yenileme sonraki sürümde eklenecek: sunucu tarafı (Cloud Functions) gerekiyor.');
   }
 
   @override

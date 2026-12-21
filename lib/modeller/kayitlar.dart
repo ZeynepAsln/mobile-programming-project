@@ -1,7 +1,7 @@
 // Küçük kayıt türleri: kullanıcı, log, not, yapılacak ve takvim planı
 
 class Kullanici {
-  final String no; // yönetici M..., öğretmen T...
+  final String no; // 10001, 10002... (giriş e-postası bu numaradan üretilir)
   String ad;
   String soyad;
   final String rol; // 'Yönetici' veya 'Öğretmen'
@@ -15,6 +15,15 @@ class Kullanici {
   });
 
   String get tamAd => '$ad $soyad';
+
+  // Firestore'daki "kullanicilar" belgesinden (belge adı = numara)
+  factory Kullanici.fromMap(String no, Map<String, dynamic> v) => Kullanici(
+        no: no,
+        ad: v['ad'] ?? '',
+        soyad: v['soyad'] ?? '',
+        rol: v['rol'] ?? 'Öğretmen',
+        ikincilYetki: v['ikincilYetki'] == true,
+      );
 }
 
 class LogKaydi {
