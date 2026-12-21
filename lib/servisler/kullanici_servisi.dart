@@ -1,7 +1,8 @@
+import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-// Giriş, ilk kurulum ve çıkış işlemleri
+// Giriş, ilk kurulum, çıkış ve kullanıcı ekleme işlemleri
 class KullaniciServisi {
   final _koleksiyon = FirebaseFirestore.instance.collection('kullanicilar');
   final _auth = FirebaseAuth.instance;
@@ -20,6 +21,48 @@ class KullaniciServisi {
     if (sorgu.docs.isEmpty) return null;
     final belge = sorgu.docs.first;
     return {'no': belge.id, ...belge.data()};
+  }
+
+    // Bir sonraki boş kullanıcı numarası: en büyük numara + 1
+  // (Kullanıcı sayısı az olduğu için hepsini okuyup en büyüğünü buluyoruz; index gerekmez)
+  Future<String> siradakiNo() async {
+    final sorgu = await _koleksiyon.get();
+    var enBuyuk = 10000;
+    for (final belge in sorgu.docs) {
+      final no = int.tryParse(belge.id) ?? 0;
+      if (no > enBuyuk) enBuyuk = no;
+    }
+    return '${enBuyuk + 1}';
+  }
+
+  // Yönetici yeni kullanıcı tanımlar; üretilen geçici kodu döner
+  Future<String> kullaniciEkle({
+    required String no,
+    required String ad,
+    required String soyad,
+    required String rol,
+    required bool ikincilYonetici,
+  }) async {
+    final kod = (100000 + Random.secure().nextInt(900000)).toString(); // 6 haneli
+    final belge = _koleksiyon.doc(no);
+
+    // Transaction: numara bu arada başkasına verildiyse kaydı ezmez, hata verir
+    await FirebaseFirestore.instance.runTransaction((islem) async {
+      final mevcut = await islem.get(belge);
+      if (mevcut.exists) {
+        throw Exception('Bu numara az önce kullanıldı, tekrar dene.');
+      }
+      islem.set(belge, {
+        'ad': ad,
+        'soyad': soyad,
+        'rol': rol,
+        'ikincilYonetici': ikincilYonetici,
+        'geciciKod': kod,
+        'hesapAcildi': false,
+        'olusturma': FieldValue.serverTimestamp(),
+      });
+    });
+    return kod;
   }
 
   // İlk kurulum, 1. adım: numara ve geçici kod doğru mu?

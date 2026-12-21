@@ -1,14 +1,14 @@
-
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'firebase_options.dart';
 import 'package:lab_app/renkler.dart';
-import 'package:lab_app/ekranlar/ana_sayfa.dart';
-import 'package:lab_app/ekranlar/envanter.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:lab_app/servisler/kullanici_servisi.dart';
 import 'package:lab_app/ekranlar/giris.dart';
+import 'package:lab_app/ekranlar/ana_sayfa.dart';
+import 'package:lab_app/ekranlar/envanter.dart';
 import 'package:lab_app/ekranlar/araclarim.dart';
+import 'package:lab_app/ekranlar/deney_ekle.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,7 +17,6 @@ void main() async {
   );
   runApp(const LabApp());
 }
-
 
 class LabApp extends StatelessWidget {
   const LabApp({super.key});
@@ -59,11 +58,11 @@ class AnaIskelet extends StatefulWidget {
 class _AnaIskeletState extends State<AnaIskelet> {
   int _seciliSekme = 0;
 
-    final List<Widget> _sayfalar = const [
+  final List<Widget> _sayfalar = const [
     AnaSayfa(),
     Envanter(),
     BosSayfa(baslik: 'Deneyler'),
-        Araclarim(),
+    Araclarim(),
   ];
 
   @override
@@ -71,9 +70,7 @@ class _AnaIskeletState extends State<AnaIskelet> {
     return Scaffold(
       body: SafeArea(child: _sayfalar[_seciliSekme]),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          // Deney Ekle ekranı buraya gelecek
-        },
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DeneyEkle())),
         backgroundColor: AppColors.turuncu,
         foregroundColor: Colors.white,
         shape: const CircleBorder(),
@@ -106,6 +103,7 @@ class _AnaIskeletState extends State<AnaIskelet> {
   }
 }
 
+// Henüz yazılmamış sayfalar için geçici ekran
 class BosSayfa extends StatelessWidget {
   final String baslik;
   const BosSayfa({super.key, required this.baslik});

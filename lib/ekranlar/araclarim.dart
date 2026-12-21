@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lab_app/renkler.dart';
 import 'package:lab_app/servisler/kullanici_servisi.dart';
 import 'package:lab_app/ekranlar/urun_ekle.dart';
+import 'package:lab_app/ekranlar/kullanici_ekle.dart';
 
 class Araclarim extends StatefulWidget {
   const Araclarim({super.key});
@@ -47,7 +48,7 @@ class _AraclarimState extends State<Araclarim> {
                     () => Navigator.push(context, MaterialPageRoute(builder: (_) => const UrunEkle()))),
                 if (yonetici)
                   _aracKarti(Icons.person_add_alt, 'Kullanıcı Ekle', 'Yeni hesap tanımla, geçici kod ver',
-                      AppColors.naneYesili, () => _yakinda('Kullanıcı Ekle bir sonraki adımda geliyor.')),
+                      AppColors.naneYesili, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KullaniciEkle()))),
                 _aracKarti(Icons.edit_note, 'Notlarım', 'Kişisel notların ve yapılacakların', Colors.white,
                     () => _yakinda()),
                 _aracKarti(Icons.qr_code_2, 'QR Üret', 'Boş şişeler için QR etiketleri', Colors.white,
