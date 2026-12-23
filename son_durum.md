@@ -69,7 +69,7 @@ Yeni paketler: `pdf`, `printing`, `barcode_widget`, `mobile_scanner`, `flutter_l
 - **Boş alanlarla giriş:** `lib/ekranlar/giris.dart`, `_girisYap` içinde. Yalnızca geliştirme (debug) modunda çalışır.
 - **Örnek kullanıcı (Elif Yılmaz, Yönetici):** `lib/yardimcilar.dart` içindeki `ornekKullanici`. Yalnızca geliştirme modunda kullanılır.
 - **Örnek veriler:** `lib/servisler/lab_verisi.dart`, `_ornekVerileriKur` içinde. Yayın sürümünde de görünür.
-- **Test etiketleri:** `qr_test/` klasörü (3 QR ve yazdırılabilir PDF).
+- **Test etiketleri:** `qr_test/` klasörü (6 örnek ürün + 1 boş etiket, yazdırılabilir PDF).
 
 ## Test durumu
 
