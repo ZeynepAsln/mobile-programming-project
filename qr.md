@@ -50,7 +50,7 @@ Bu sonuçlar örnek ürünlerin ilk hâline göredir. Ürünün tarihi veya dola
 | Deney bitince stoktan düşme (otomatik test) | ❔ Test yarıda kesildi, nedeni incelenmedi |
 | Diğer 6 QR gerçek telefonda | ☐ Sonucu henüz yazılmadı |
 
-Akış testleri 1 tur, sahte kamera ve bellekteki sahte veritabanıyla çalıştırıldı; gerçek veritabanıyla denenmedi.
+Akış testleri 1 tur, sahte kamera ve bellekteki sahte veritabanıyla çalıştırıldı, sonra projeden kaldırıldı. Gerçek veritabanıyla denenmedi.
 
 ## Hata bulursan
 
