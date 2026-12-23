@@ -28,7 +28,7 @@ class Araclarim extends StatelessWidget {
               context,
               ikon: Icons.inventory_2_outlined,
               baslik: 'Ürün Ekle',
-              aciklama: 'QR veya NFC okut, şişe bilgilerini kaydet.',
+              aciklama: 'QR okut, şişe bilgilerini kaydet.',
               renk: AppColors.seftali,
               ikonZemini: AppColors.turuncu,
               daireRengi: AppColors.koyuSeftali,

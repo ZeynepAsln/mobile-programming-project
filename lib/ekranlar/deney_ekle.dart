@@ -20,23 +20,18 @@ class DeneyEkle extends StatefulWidget {
 }
 
 class _DeneyEkleState extends State<DeneyEkle> {
-  bool _qrModu = false;
-  bool _araniyor = false;
   final List<Urun> _secilen = [];
   late String _ad = widget.deneyAdi ?? '';
 
   Set<String> get _idler => {for (final u in _secilen) u.id};
 
-  void _ekle(Urun? u) {
-    if (urunUygunMu(context, u, _idler)) setState(() => _secilen.add(u!));
+  void _ekle(Urun u) {
+    if (urunUygunMu(context, u, _idler)) setState(() => _secilen.add(u));
   }
 
-  Future<void> _okut() async {
-    setState(() => _araniyor = true);
-    final u = await siseOkut(_idler);
-    if (!mounted) return;
-    setState(() => _araniyor = false);
-    _ekle(u);
+  void _okundu(String ham) {
+    final u = koddanUrun(context, ham);
+    if (u != null) _ekle(u);
   }
 
   Future<void> _isimleEkle() async {
@@ -71,17 +66,9 @@ class _DeneyEkleState extends State<DeneyEkle> {
               child: Column(
                 children: [
                   TaramaAlani(
-                    qrModu: _qrModu,
-                    islem: 'ürün ekle',
-                    nfcDurumu: bos ? 'Tarayıcı hazır' : 'Yeni tarama için hazır',
-                    nfcBaslik: bos ? 'Şişeyi telefonun arkasına yaklaştır' : 'Yeni bir şişe okutabilirsin',
-                    nfcAciklama: bos
-                        ? 'Okutulduğunda ürün aşağıdaki listeye eklenir.'
-                        : 'Eklenen ürün listede kalır, tarayıcı yeniden aktifleşir.',
-                    qrYazisi: 'Kamerayı QR koduna tut',
-                    araniyor: _araniyor,
-                    modDegistir: () => setState(() => _qrModu = !_qrModu),
-                    okut: _okut,
+                    baslik: 'QR ile ürün ekle',
+                    yazi: bos ? 'Kamerayı şişenin QR koduna tut.' : 'Yeni bir şişe okutabilirsin.',
+                    okundu: _okundu,
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
@@ -107,7 +94,7 @@ class _DeneyEkleState extends State<DeneyEkle> {
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(color: AppColors.girdiZemin, borderRadius: BorderRadius.circular(16)),
                 child: Text(
-                  _araniyor ? 'Ürün bulunduğunda listeye otomatik eklenecek.' : 'Taradığın ürünler burada görünecek.',
+                  'Taradığın ürünler burada görünecek.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 12, color: AppColors.griYazi),
                 ),
@@ -115,10 +102,10 @@ class _DeneyEkleState extends State<DeneyEkle> {
             for (final u in _secilen) _urunSatiri(u),
             const SizedBox(height: 8),
             AnaButon('Ürün seçimini tamamla',
-                ikon: Icons.arrow_forward, dokun: bos || _araniyor ? null : _adSor),
+                ikon: Icons.arrow_forward, dokun: bos ? null : _adSor),
             const SizedBox(height: 8),
             Text(
-              _araniyor ? 'Ürün envanterde aranıyor...' : (bos ? '' : '${_secilen.length} ürün deneye eklendi.'),
+              bos ? '' : '${_secilen.length} ürün deneye eklendi.',
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 12, color: AppColors.griYazi),
             ),
