@@ -25,6 +25,12 @@ String aramaMetni(String yazi) {
   return sonuc;
 }
 
+// QR'ın içindeki yazı -> etiket kodu; Labby etiketi değilse null: " lby-00423 " -> "LBY-00423"
+String? etiketKoduCoz(String ham) {
+  final kod = ham.trim().toUpperCase();
+  return RegExp(r'^LBY-\d{5}$').hasMatch(kod) ? kod : null;
+}
+
 // DateTime(..., 9, 5) -> "09:05"
 String saatYaz(DateTime t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';

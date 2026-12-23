@@ -41,6 +41,9 @@ class LabVerisi extends ChangeNotifier {
   final Set<String> _aktifeTasinan = {}; // yöneticinin aktif dolaba aldığı ürünler
   final Set<String> aktarimIstenen = {}; // öğretmenin aktif dolaba istediği ürünler
 
+  @visibleForTesting
+  set testUrunleri(List<Urun>? u) => _hamUrunler = u;
+
   bool get urunlerHazir => _hamUrunler != null;
 
   List<Urun> get urunler => [
@@ -137,15 +140,12 @@ class LabVerisi extends ChangeNotifier {
     return null;
   }
 
-  // Kamera/NFC henüz bağlı olmadığı için okutulan şişeyi taklit eder:
-  // önce eklenebilen ürünleri, sonra engelli olanları sırayla "okur"
-  int _taramaSirasi = 0;
-  Urun? siradakiTarama(Set<String> eklenenler) {
-    final kalan = urunler.where((u) => !eklenenler.contains(u.id)).toList();
-    if (kalan.isEmpty) return null;
-    final uygun = kalan.where((u) => eklemeEngeli(u) == null).toList();
-    if (uygun.isNotEmpty) return uygun.first;
-    return kalan[_taramaSirasi++ % kalan.length];
+  // Etiketi bu kod olan ürün; etiket henüz bir ürüne bağlanmadıysa null
+  Urun? kodlaBul(String kod) {
+    for (final u in urunler) {
+      if (u.qrKod == kod) return u;
+    }
+    return null;
   }
 
   // Onay isteyen ürünler: tehlike sınıfı olanlar ve birlikte tehlikeli eşleşenler
@@ -340,7 +340,7 @@ class LabVerisi extends ChangeNotifier {
 
   // Kullanılmamış sıradaki kodlar: LBY-00428, LBY-00429...
   List<String> etiketUret(int adet) {
-    var enBuyuk = 427; // LBY-00427 okutma örneğinde kullanılıyor
+    var enBuyuk = 427; // LBY-00427'ye kadarki kodlar örneklere ayrıldı
     for (final kod in [...urunler.map((u) => u.qrKod), ...bosEtiketler]) {
       enBuyuk = max(enBuyuk, int.tryParse(kod.replaceFirst('LBY-', '')) ?? 0);
     }

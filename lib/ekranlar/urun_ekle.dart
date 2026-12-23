@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:lab_app/renkler.dart';
 import 'package:lab_app/modeller/urun.dart';
+import 'package:lab_app/parcalar/ortak.dart';
 import 'package:lab_app/servisler/lab_verisi.dart';
 import 'package:lab_app/servisler/urun_servisi.dart';
 import 'package:lab_app/ekranlar/etiket_okut.dart';
 
 class UrunEkle extends StatefulWidget {
-  const UrunEkle({super.key});
+  final String? etiketKodu; // okutulan boş etiketten gelince hazır gelir
+  const UrunEkle({super.key, this.etiketKodu});
 
   @override
   State<UrunEkle> createState() => _UrunEkleState();
@@ -33,7 +35,7 @@ class _UrunEkleState extends State<UrunEkle> {
   String? _dolap;
   DateTime? _skt;
   final Set<String> _eslesmeler = {}; // seçilen tehlikeli ürünlerin id'leri
-  String? _etiketKodu; // okutulan boş şişe etiketi
+  late String? _etiketKodu = widget.etiketKodu; // okutulan boş şişe etiketi
   bool _reaksiyonAcik = true;
   bool _digerAcik = true;
   bool _kaydediliyor = false;
@@ -103,7 +105,7 @@ class _UrunEkleState extends State<UrunEkle> {
     );
   }
 
-  // Sağ üstteki yuvarlak turuncu QR/NFC butonu
+  // Sağ üstteki yuvarlak turuncu QR butonu
   Widget _etiketButonu() {
     return Material(
       color: AppColors.turuncu,
@@ -119,7 +121,7 @@ class _UrunEkleState extends State<UrunEkle> {
             children: [
               Icon(Icons.qr_code_2, size: 24, color: AppColors.koyuYesil),
               SizedBox(height: 2),
-              Text('QR/NFC',
+              Text('QR',
                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.koyuYesil)),
             ],
           ),
@@ -497,13 +499,23 @@ class _UrunEkleState extends State<UrunEkle> {
       return;
     }
 
+    // Form açıkken aynı etiket başka bir ürüne bağlanmış olabilir
+    final kod = _etiketKodu;
+    final sahibi = kod == null ? null : lab.kodlaBul(kod);
+    if (sahibi != null) {
+      setState(() => _etiketKodu = null);
+      _kaydirma.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+      mesajGoster(context, '$kod zaten ${sahibi.ad} ürününe bağlı. Boş bir etiket okut.');
+      return;
+    }
+
     setState(() => _kaydediliyor = true);
     final miktar = double.parse(_miktar.text.replaceAll(',', '.'));
     final yeni = Urun(
       ad: _ad.text.trim(),
       formul: _formul.text.trim(),
       casNo: _cas.text.trim(),
-      qrKod: '', // okutma henüz sahte olduğu için örnek kod veritabanına yazılmıyor
+      qrKod: _etiketKodu ?? '',
       konsantrasyon: _konsantrasyon.text.trim(),
       konum: _dolap!,
       miktar: miktar,

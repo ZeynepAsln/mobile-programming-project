@@ -42,6 +42,7 @@ dependencies:
   barcode_widget: ^2.0.5
   flutter_localizations:
     sdk: flutter
+  mobile_scanner: ^7.5.1
 
 dev_dependencies:
   flutter_test:

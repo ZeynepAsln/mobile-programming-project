@@ -16,23 +16,17 @@ class MalzemeEkle extends StatefulWidget {
 }
 
 class _MalzemeEkleState extends State<MalzemeEkle> {
-  bool _qrModu = true;
-  bool _araniyor = false;
-
   Deney get _deney => widget.deney;
 
   Set<String> get _idler => {
         for (final m in _deney.malzemeler) lab.malzemeninUrunu(m)?.id ?? m.urunId,
       };
 
-  Future<void> _okut() async {
-    setState(() => _araniyor = true);
-    final u = await siseOkut(_idler);
-    if (!mounted) return;
-    setState(() => _araniyor = false);
-    if (!urunUygunMu(context, u, _idler)) return;
-    setState(() => _deney.malzemeler.add(DeneyMalzemesi.urunden(u!)));
-    lab.logEkle('Deney', '${u!.ad}, "${_deney.ad}" deneyine eklendi.');
+  void _okundu(String ham) {
+    final u = koddanUrun(context, ham);
+    if (u == null || !urunUygunMu(context, u, _idler)) return;
+    setState(() => _deney.malzemeler.add(DeneyMalzemesi.urunden(u)));
+    lab.logEkle('Deney', '${u.ad}, "${_deney.ad}" deneyine eklendi.');
     mesajGoster(context, '${u.ad} deneye eklendi.');
   }
 
@@ -63,14 +57,9 @@ class _MalzemeEkleState extends State<MalzemeEkle> {
             Kart(
               ic: const EdgeInsets.fromLTRB(12, 12, 12, 20),
               child: TaramaAlani(
-                qrModu: _qrModu,
-                islem: 'malzeme ekle',
-                nfcBaslik: 'Şişeyi telefonun arkasına yaklaştır',
-                nfcAciklama: 'Okutulan ürün aşağıdaki listeye eklenir.',
-                qrYazisi: 'Kamerayı ürünün QR koduna tut.',
-                araniyor: _araniyor,
-                modDegistir: () => setState(() => _qrModu = !_qrModu),
-                okut: _okut,
+                baslik: 'QR ile malzeme ekle',
+                yazi: 'Kamerayı ürünün QR koduna tut.',
+                okundu: _okundu,
               ),
             ),
             const SizedBox(height: 18),

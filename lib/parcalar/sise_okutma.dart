@@ -2,24 +2,40 @@ import 'package:flutter/material.dart';
 import 'package:lab_app/renkler.dart';
 import 'package:lab_app/yardimcilar.dart';
 import 'package:lab_app/modeller/urun.dart';
+import 'package:lab_app/ekranlar/urun_ekle.dart';
+import 'package:lab_app/parcalar/alt_menu.dart';
 import 'package:lab_app/parcalar/ortak.dart';
 import 'package:lab_app/servisler/lab_verisi.dart';
 
 // Deney Ekle ve Malzeme Ekle'nin ortak işi: şişeyi okutmak veya adıyla bulmak,
 // sonra güvenlik kurallarını (SKT, dolap, stok) uygulamak.
 
-// Okutmayı taklit eder: kısa bir arama sonrası sıradaki şişeyi döner
-Future<Urun?> siseOkut(Set<String> eklenenler) async {
-  await Future.delayed(const Duration(milliseconds: 900));
-  return lab.siradakiTarama(eklenenler);
+// Okunan QR'ın ürünü; ürün bulunamazsa sebebini gösterir ve null döner
+Urun? koddanUrun(BuildContext context, String ham) {
+  final kod = etiketKoduCoz(ham);
+  if (kod == null) {
+    mesajGoster(context, 'Bu QR bir Labby şişe etiketi değil.');
+    return null;
+  }
+  if (!lab.urunlerHazir) {
+    mesajGoster(context, 'Envanter henüz yüklenmedi, birazdan tekrar okut.');
+    return null;
+  }
+  final u = lab.kodlaBul(kod);
+  if (u != null) return u;
+
+  // Boş etiket: ürünü yalnızca yönetici kaydedebilir
+  if (lab.yonetici) {
+    mesajGoster(context, '$kod henüz bir ürüne bağlı değil.',
+        eylem: 'Ürün ekle', dokun: () => sayfaAc(context, UrunEkle(etiketKodu: kod)));
+  } else {
+    mesajGoster(context, '$kod henüz bir ürüne bağlı değil, yöneticiye haber ver.');
+  }
+  return null;
 }
 
 // Ürün eklenebiliyorsa true döner; eklenemiyorsa sebebini gösterir
-bool urunUygunMu(BuildContext context, Urun? u, Set<String> eklenenler) {
-  if (u == null) {
-    mesajGoster(context, lab.urunlerHazir ? 'Eklenebilecek başka ürün kalmadı.' : 'Envanter henüz yüklenmedi.');
-    return false;
-  }
+bool urunUygunMu(BuildContext context, Urun u, Set<String> eklenenler) {
   if (eklenenler.contains(u.id)) {
     mesajGoster(context, '${u.ad} zaten listede.');
     return false;
