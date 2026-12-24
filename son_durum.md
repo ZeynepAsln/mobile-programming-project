@@ -78,3 +78,4 @@ Yeni paketler: `pdf`, `printing`, `barcode_widget`, `mobile_scanner`, `flutter_l
 - `flutter analyze` hata vermiyor, yalnızca `material.dart` için kullanımdan kalkma bilgisi gösteriyor.
 - QR kuralları `test/qr_okutma_test.dart` ile, canlı kamera okuması Android emülatöründe denendi.
 - **Denenmeyenler:** gerçek telefon, gerçek hesapla giriş, geçici kodla hesap açma, veritabanına ürün kaydetme, "PDF al" düğmesinin paylaşma penceresi (PDF'in kendisi üretiliyor).
+ .
